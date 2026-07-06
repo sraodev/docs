@@ -1,0 +1,907 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Braid Console</title>
+<style>
+/*
+  Braid Console — a prototype dashboard for the Braid protocol.
+  Self-contained: no external fonts, scripts, or network requests.
+  Colors mirror docs/stylesheets/brand.css brand tokens.
+  The domain model (braids -> threads -> contributors -> WorkEvents ->
+  decisions/reviews) is taken directly from the docs in this repo.
+*/
+:root {
+  --purple: #5c2d4a;
+  --purple-2: #7a3d63;
+  --ink: #1d1317;
+  --text: #1d1317;
+  --muted: #6e5858;
+  --subtle: #9a8080;
+  --canvas: #f8f5fd;
+  --surface: #ffffff;
+  --surface-2: #fbf9ff;
+  --border: #ddd5f0;
+  --border-2: #ece7f7;
+  --code: #f0e8e4;
+  --shadow: 0 1px 2px rgba(29,19,23,.05), 0 8px 24px rgba(92,45,74,.06);
+  --shadow-lg: 0 4px 12px rgba(29,19,23,.08), 0 24px 48px rgba(92,45,74,.10);
+
+  /* Event-family categorical palette (CVD + contrast validated) */
+  --fam-intent: #5b53c9;
+  --fam-action: #0f9488;
+  --fam-context: #c2410c;
+  --fam-judgment: #a8377a;
+
+  /* Reserved status palette (verdicts) — always paired with icon + label */
+  --st-good: #0ca30c;
+  --st-good-ink: #0a7d0a;
+  --st-warn: #b7791f;
+  --st-serious: #c2410c;
+  --st-critical: #d03b3b;
+
+  --font: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-display: "Space Grotesk", var(--font);
+  --mono: "SFMono-Regular", ui-monospace, Consolas, "Liberation Mono", Menlo, monospace;
+  --r-sm: 6px; --r-md: 12px; --r-lg: 16px;
+}
+:root[data-theme="dark"] {
+  --purple: #c79bd6;
+  --purple-2: #b98bcb;
+  --ink: #f4eef6;
+  --text: #ece4ef;
+  --muted: #b9a3b3;
+  --subtle: #8f7c8a;
+  --canvas: #150e13;
+  --surface: #211820;
+  --surface-2: #291e28;
+  --border: #392c39;
+  --border-2: #33283340;
+  --code: #2a1f29;
+  --shadow: 0 1px 2px rgba(0,0,0,.3), 0 8px 24px rgba(0,0,0,.28);
+  --shadow-lg: 0 4px 12px rgba(0,0,0,.4), 0 24px 48px rgba(0,0,0,.4);
+
+  --fam-intent: #8b83f0;
+  --fam-action: #12a596;
+  --fam-context: #d17434;
+  --fam-judgment: #c76399;
+
+  --st-good: #35c135;
+  --st-good-ink: #7fe07f;
+  --st-warn: #e0a94a;
+  --st-serious: #e0803f;
+  --st-critical: #e66767;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body {
+  background: var(--canvas);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 15px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+h1,h2,h3,h4 { font-family: var(--font-display); font-weight: 600; margin: 0; letter-spacing: -.01em; }
+a { color: var(--purple); }
+.mono { font-family: var(--mono); font-size: .82em; }
+.tnum { font-variant-numeric: tabular-nums; }
+
+/* ---------- Header ---------- */
+.app-header {
+  position: sticky; top: 0; z-index: 20;
+  display: flex; align-items: center; gap: 16px;
+  padding: 14px 28px;
+  background: color-mix(in srgb, var(--canvas) 88%, transparent);
+  backdrop-filter: saturate(1.4) blur(10px);
+  border-bottom: 1px solid var(--border);
+}
+.brand { display: flex; align-items: center; gap: 12px; }
+.brand-mark { width: 34px; height: 34px; display: block; }
+.brand-name { font-family: var(--font-display); font-weight: 700; font-size: 1.15rem; letter-spacing: -.02em; }
+.brand-name span { color: var(--purple); }
+.brand-tag {
+  font-size: .68rem; text-transform: uppercase; letter-spacing: .14em;
+  color: var(--subtle); border: 1px solid var(--border); border-radius: 999px;
+  padding: 3px 10px; font-weight: 600;
+}
+.header-spacer { flex: 1; }
+.gate-pill {
+  display: inline-flex; align-items: center; gap: 8px;
+  font-size: .8rem; font-weight: 600; color: var(--muted);
+  border: 1px solid var(--border); border-radius: 999px; padding: 6px 12px;
+  background: var(--surface);
+}
+.gate-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--st-warn); box-shadow: 0 0 0 3px color-mix(in srgb, var(--st-warn) 22%, transparent); }
+.icon-btn {
+  display: inline-grid; place-items: center; width: 38px; height: 38px;
+  border: 1px solid var(--border); border-radius: 10px; background: var(--surface);
+  color: var(--text); cursor: pointer; transition: background .15s, border-color .15s;
+}
+.icon-btn:hover { background: var(--surface-2); border-color: var(--purple); }
+.icon-btn svg { width: 18px; height: 18px; }
+
+/* ---------- Layout ---------- */
+.wrap { max-width: 1320px; margin: 0 auto; padding: 24px 28px 64px; }
+.page-head { margin-bottom: 20px; }
+.page-head h1 { font-size: 1.55rem; }
+.page-head p { color: var(--muted); margin: 6px 0 0; max-width: 60ch; }
+
+/* ---------- KPI row ---------- */
+.kpis {
+  display: grid; grid-template-columns: repeat(6, 1fr); gap: 14px; margin-bottom: 24px;
+}
+.kpi {
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-md);
+  padding: 16px 16px 14px; box-shadow: var(--shadow); position: relative; overflow: hidden;
+}
+.kpi-label { font-size: .74rem; color: var(--muted); font-weight: 600; letter-spacing: .02em; }
+.kpi-value { font-family: var(--font-display); font-weight: 600; font-size: 2rem; line-height: 1.1; margin-top: 6px; }
+.kpi-sub { font-size: .74rem; color: var(--subtle); margin-top: 4px; display: flex; gap: 8px; align-items: center; }
+.kpi-sub .up { color: var(--st-good-ink); font-weight: 600; }
+.kpi-spark { position: absolute; right: 12px; bottom: 10px; opacity: .9; }
+.split { display: inline-flex; gap: 6px; align-items: center; }
+.split b { font-weight: 600; color: var(--text); }
+
+/* ---------- Grid columns ---------- */
+.cols { display: grid; grid-template-columns: 320px 1fr 360px; gap: 18px; align-items: start; }
+.panel {
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg);
+  box-shadow: var(--shadow);
+}
+.panel-head {
+  display: flex; align-items: center; gap: 8px; padding: 14px 16px 12px;
+  border-bottom: 1px solid var(--border-2);
+}
+.panel-head h3 { font-size: .95rem; }
+.panel-head .count { margin-left: auto; font-size: .74rem; color: var(--subtle); font-weight: 600; }
+.panel-body { padding: 12px; }
+
+/* ---------- Braid list ---------- */
+.braid-row {
+  display: block; width: 100%; text-align: left; cursor: pointer;
+  border: 1px solid transparent; border-radius: var(--r-md);
+  padding: 12px; background: transparent; color: inherit; font: inherit;
+  transition: background .12s, border-color .12s; margin-bottom: 4px;
+}
+.braid-row:hover { background: var(--surface-2); }
+.braid-row.active { background: var(--surface-2); border-color: var(--purple); box-shadow: inset 3px 0 0 var(--purple); }
+.braid-row .id { font-size: .72rem; color: var(--subtle); font-weight: 600; letter-spacing: .04em; }
+.braid-row .title { font-weight: 600; font-size: .92rem; margin: 2px 0 8px; line-height: 1.3; }
+.braid-meta { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.avatars { display: inline-flex; }
+.avatars .av { margin-left: -6px; }
+.avatars .av:first-child { margin-left: 0; }
+.mini { font-size: .72rem; color: var(--muted); display: inline-flex; align-items: center; gap: 4px; }
+.mini svg { width: 13px; height: 13px; }
+
+/* Avatar */
+.av {
+  width: 22px; height: 22px; border-radius: 50%; display: inline-grid; place-items: center;
+  font-size: .62rem; font-weight: 700; color: #fff; border: 2px solid var(--surface);
+  box-shadow: 0 0 0 1px var(--border);
+}
+.av.human { background: linear-gradient(135deg, var(--purple), var(--purple-2)); }
+.av.agent { background: linear-gradient(135deg, #0f766e, #0f9488); }
+:root[data-theme="dark"] .av.human { color: #1d1317; }
+
+/* Status pills */
+.pill {
+  display: inline-flex; align-items: center; gap: 5px; font-size: .7rem; font-weight: 700;
+  padding: 3px 9px; border-radius: 999px; letter-spacing: .02em; white-space: nowrap;
+}
+.pill svg { width: 12px; height: 12px; }
+.pill.good { color: var(--st-good-ink); background: color-mix(in srgb, var(--st-good) 15%, transparent); }
+.pill.warn { color: var(--st-warn); background: color-mix(in srgb, var(--st-warn) 16%, transparent); }
+.pill.serious { color: var(--st-serious); background: color-mix(in srgb, var(--st-serious) 15%, transparent); }
+.pill.critical { color: var(--st-critical); background: color-mix(in srgb, var(--st-critical) 15%, transparent); }
+.pill.neutral { color: var(--muted); background: color-mix(in srgb, var(--muted) 14%, transparent); }
+
+/* ---------- Braid detail / threads ---------- */
+.detail-head { padding: 18px 20px; border-bottom: 1px solid var(--border-2); }
+.detail-head .id { font-size: .74rem; color: var(--subtle); font-weight: 600; letter-spacing: .05em; }
+.detail-head h2 { font-size: 1.25rem; margin: 4px 0 10px; }
+.detail-facts { display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: .8rem; color: var(--muted); }
+.detail-facts b { color: var(--text); font-weight: 600; }
+.lanes { padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+.lane {
+  border: 1px solid var(--border); border-radius: var(--r-md); padding: 14px;
+  cursor: pointer; transition: border-color .12s, box-shadow .12s, background .12s;
+  background: var(--surface-2);
+}
+.lane:hover { border-color: var(--purple); }
+.lane.active { border-color: var(--purple); box-shadow: 0 0 0 1px var(--purple), var(--shadow); background: var(--surface); }
+.lane-top { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.lane-scope {
+  font-family: var(--mono); font-size: .74rem; color: var(--purple);
+  background: var(--code); padding: 2px 8px; border-radius: var(--r-sm);
+}
+.lane-title { font-weight: 600; font-size: .9rem; }
+.lane-title .tid { color: var(--subtle); font-weight: 600; font-size: .72rem; margin-right: 6px; }
+.lane-bottom { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.contribs { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.contrib-chip {
+  display: inline-flex; align-items: center; gap: 6px; font-size: .74rem; font-weight: 600;
+  border: 1px solid var(--border); border-radius: 999px; padding: 3px 9px 3px 3px; background: var(--surface);
+}
+.contrib-chip .kind { font-size: .6rem; text-transform: uppercase; letter-spacing: .06em; color: var(--subtle); font-weight: 700; }
+
+/* event-kind strip */
+.evstrip { display: flex; gap: 3px; margin-left: auto; }
+.evtick { width: 16px; height: 16px; border-radius: 5px; display: inline-grid; place-items: center; }
+.evtick svg { width: 11px; height: 11px; color: #fff; }
+:root[data-theme="dark"] .evtick svg { color: #150e13; }
+.f-intent { background: var(--fam-intent); }
+.f-action { background: var(--fam-action); }
+.f-context { background: var(--fam-context); }
+.f-judgment { background: var(--fam-judgment); }
+.f-alert { background: var(--st-critical); }
+
+/* ---------- Right column ---------- */
+.stack { display: flex; flex-direction: column; gap: 18px; }
+
+/* timeline */
+.timeline { position: relative; padding: 6px 4px 6px 6px; }
+.tl-item { position: relative; display: flex; gap: 12px; padding: 8px 6px; border-radius: 8px; }
+.tl-item:hover { background: var(--surface-2); }
+.tl-rail { position: relative; display: flex; flex-direction: column; align-items: center; }
+.tl-node {
+  width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; z-index: 1; flex: none;
+}
+.tl-node svg { width: 14px; height: 14px; color: #fff; }
+:root[data-theme="dark"] .tl-node svg { color: #150e13; }
+.tl-line { position: absolute; top: 26px; bottom: -16px; width: 2px; background: var(--border); }
+.tl-item:last-child .tl-line { display: none; }
+.tl-body { flex: 1; min-width: 0; padding-bottom: 4px; }
+.tl-kind { font-weight: 600; font-size: .86rem; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.tl-detail { font-size: .8rem; color: var(--muted); margin-top: 2px; }
+.tl-meta { font-size: .7rem; color: var(--subtle); margin-top: 4px; display: flex; gap: 10px; flex-wrap: wrap; }
+.cap {
+  font-size: .62rem; text-transform: uppercase; letter-spacing: .05em; font-weight: 700;
+  color: var(--subtle); border: 1px solid var(--border); border-radius: 4px; padding: 1px 5px;
+}
+
+/* lineage */
+.lineage { padding: 14px 16px; }
+.lin-node {
+  display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--border);
+  border-radius: var(--r-md); background: var(--surface-2);
+}
+.lin-child { margin-left: 26px; margin-top: 10px; position: relative; }
+.lin-child::before {
+  content: ""; position: absolute; left: -14px; top: -10px; bottom: 50%; width: 14px;
+  border-left: 2px solid var(--border); border-bottom: 2px solid var(--border); border-bottom-left-radius: 8px;
+}
+.lin-name { font-weight: 600; font-size: .85rem; }
+.lin-job { font-size: .74rem; color: var(--muted); }
+
+/* gate checklist */
+.gate { padding: 14px 16px; }
+.gate-item { display: flex; align-items: flex-start; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--border-2); }
+.gate-item:last-child { border-bottom: none; }
+.gate-ic { flex: none; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; margin-top: 1px; }
+.gate-ic svg { width: 12px; height: 12px; color: #fff; }
+:root[data-theme="dark"] .gate-ic svg { color: #150e13; }
+.gate-ic.ok { background: var(--st-good); }
+.gate-ic.block { background: var(--st-warn); }
+.gate-txt .g-title { font-weight: 600; font-size: .84rem; }
+.gate-txt .g-sub { font-size: .75rem; color: var(--muted); }
+
+/* review subjects */
+.subj { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--border-2); font-size: .82rem; }
+.subj:last-child { border-bottom: none; }
+.subj .k {
+  font-size: .62rem; text-transform: uppercase; letter-spacing: .06em; font-weight: 700; color: var(--purple);
+  background: var(--code); padding: 2px 7px; border-radius: 4px; flex: none;
+}
+
+/* ---------- Distribution + legend ---------- */
+.dist-panel { margin-top: 18px; }
+.dist { display: grid; grid-template-columns: 130px 1fr 46px; align-items: center; gap: 10px 12px; padding: 6px 4px; }
+.dist .dlabel { display: flex; align-items: center; gap: 8px; font-size: .82rem; font-weight: 600; }
+.dist .swatch { width: 12px; height: 12px; border-radius: 4px; flex: none; }
+.dist .track { height: 12px; background: var(--border-2); border-radius: 999px; overflow: hidden; }
+.dist .fill { height: 100%; border-radius: 999px; }
+.dist .dval { font-size: .8rem; color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
+.toggle-view {
+  font-size: .74rem; font-weight: 600; color: var(--purple); background: none; border: 1px solid var(--border);
+  border-radius: 6px; padding: 4px 10px; cursor: pointer;
+}
+.toggle-view:hover { background: var(--surface-2); }
+table.evtable { width: 100%; border-collapse: collapse; font-size: .82rem; }
+table.evtable th, table.evtable td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--border-2); }
+table.evtable th { color: var(--muted); font-weight: 600; font-size: .74rem; text-transform: uppercase; letter-spacing: .04em; }
+table.evtable td.n { text-align: right; font-variant-numeric: tabular-nums; }
+.hidden { display: none !important; }
+
+.footnote { margin-top: 28px; font-size: .78rem; color: var(--subtle); text-align: center; }
+.footnote a { color: var(--purple); }
+
+/* ---------- Responsive ---------- */
+@media (max-width: 1080px) {
+  .cols { grid-template-columns: 1fr; }
+  .kpis { grid-template-columns: repeat(3, 1fr); }
+}
+@media (max-width: 640px) {
+  .kpis { grid-template-columns: repeat(2, 1fr); }
+  .wrap { padding: 16px; }
+  .app-header { padding: 12px 16px; }
+}
+</style>
+</head>
+<body>
+<header class="app-header">
+  <div class="brand">
+    <svg class="brand-mark" viewBox="0 0 48 48" fill="none" aria-hidden="true">
+      <path d="M12 8c8 0 8 16 16 16M12 24c8 0 8 16 16 16M36 8c-8 0-8 16-16 16M36 24c-8 0-8 16-16 16"
+        stroke="currentColor" stroke-width="3.4" stroke-linecap="round" style="color:var(--purple)"/>
+      <circle cx="12" cy="8" r="3.4" fill="var(--purple)"/>
+      <circle cx="36" cy="8" r="3.4" fill="var(--fam-action)"/>
+      <circle cx="12" cy="40" r="3.4" fill="var(--fam-action)"/>
+      <circle cx="36" cy="40" r="3.4" fill="var(--purple)"/>
+    </svg>
+    <div>
+      <div class="brand-name">Braid<span>Console</span></div>
+    </div>
+    <span class="brand-tag">Prototype</span>
+  </div>
+  <div class="header-spacer"></div>
+  <div class="gate-pill"><span class="gate-dot"></span> 1 braid awaiting promotion</div>
+  <button class="icon-btn" id="themeBtn" title="Toggle theme" aria-label="Toggle color theme">
+    <svg id="themeIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></svg>
+  </button>
+</header>
+
+<main class="wrap">
+  <div class="page-head">
+    <h1>Coordination overview</h1>
+    <p>Every unit of work is a <b>braid</b>. Inside it, humans and agents work in
+       parallel <b>threads</b>, each emitting signed <b>WorkEvents</b> that end in a
+       terminal <b>decision</b>. Reviews vouch for the result before it promotes.</p>
+  </div>
+
+  <!-- KPI ROW -->
+  <section class="kpis" id="kpis"></section>
+
+  <!-- MAIN GRID -->
+  <div class="cols">
+    <!-- Braid list -->
+    <section class="panel" aria-label="Braids">
+      <div class="panel-head">
+        <h3>Braids</h3>
+        <span class="count" id="braidCount"></span>
+      </div>
+      <div class="panel-body" id="braidList"></div>
+    </section>
+
+    <!-- Braid detail -->
+    <section class="panel" aria-label="Braid detail">
+      <div class="detail-head" id="detailHead"></div>
+      <div class="lanes" id="lanes"></div>
+    </section>
+
+    <!-- Right column -->
+    <div class="stack">
+      <section class="panel" aria-label="Thread event timeline">
+        <div class="panel-head">
+          <h3>Thread timeline</h3>
+          <span class="count" id="tlCount"></span>
+        </div>
+        <div class="timeline" id="timeline"></div>
+      </section>
+
+      <section class="panel" aria-label="Contributor lineage">
+        <div class="panel-head"><h3>Contributor lineage</h3></div>
+        <div class="lineage" id="lineage"></div>
+      </section>
+
+      <section class="panel" aria-label="Promote gate">
+        <div class="panel-head"><h3>Promote gate</h3><span class="count" id="gateState"></span></div>
+        <div class="gate" id="gate"></div>
+      </section>
+
+      <section class="panel" aria-label="Review">
+        <div class="panel-head"><h3>Reviews</h3></div>
+        <div class="gate" id="reviews"></div>
+      </section>
+    </div>
+  </div>
+
+  <!-- Event distribution -->
+  <section class="panel dist-panel" aria-label="Event kind distribution">
+    <div class="panel-head">
+      <h3>Events by payload kind</h3>
+      <span class="count" id="distTotal"></span>
+      <button class="toggle-view" id="distToggle" style="margin-left:10px">Table view</button>
+    </div>
+    <div class="panel-body">
+      <div id="distChart"></div>
+      <div id="distTable" class="hidden"></div>
+    </div>
+  </section>
+
+  <p class="footnote">
+    Prototype UI derived from the Braid protocol docs. Source of truth:
+    <a href="https://github.com/braidkit/Prototype/blob/main/api/proto/braid/work/v1/work.proto">work.proto</a>.
+    All data shown is illustrative.
+  </p>
+</main>
+
+<script>
+/* ------------------------------------------------------------------ *
+ * Icons (inline SVG paths). Stroke icons for chrome; family/kind      *
+ * glyphs are filled where they sit on colored nodes.                  *
+ * ------------------------------------------------------------------ */
+const P = {
+  tooluse:  '<path d="M14.7 6.3a4 4 0 0 0-5.4 5.3L3 18v3h3l6.4-6.3a4 4 0 0 0 5.3-5.4l-2.5 2.5-2.1-.4-.4-2.1z" stroke-width="2"/>',
+  reasoning:'<path d="M12 3a6 6 0 0 0-4 10.5V17h8v-3.5A6 6 0 0 0 12 3zM9 20h6M10 22h4" stroke-width="2"/>',
+  prompt:   '<path d="M4 5h16v11H8l-4 4z" stroke-width="2"/>',
+  intent:   '<path d="M5 3v18M5 4h11l-2 3 2 3H5" stroke-width="2"/>',
+  attempt:  '<path d="M7 5l11 7-11 7z" stroke-width="2"/>',
+  commit:   '<circle cx="12" cy="12" r="3.4" stroke-width="2"/><path d="M12 3v5.6M12 15.4V21" stroke-width="2"/>',
+  review:   '<path d="M12 3l2.5 5 5.5.8-4 3.9.9 5.5L12 15.5 7.1 18l.9-5.5-4-3.9L9.5 8z" stroke-width="1.8"/>',
+  decision: '<path d="M4 12l5 5L20 6" stroke-width="2.4"/>',
+  agentstart:'<path d="M12 3v8M6.5 7a8 8 0 1 0 11 0" stroke-width="2"/>',
+  agentend: '<rect x="6" y="6" width="12" height="12" rx="2" stroke-width="2"/>',
+  context:  '<path d="M12 3l9 5-9 5-9-5 9-5zM3 13l9 5 9-5M3 17l9 5 9-5" stroke-width="1.8"/>',
+  scope:    '<path d="M12 3l10 18H2L12 3zM12 9v5M12 17.5v.5" stroke-width="2"/>',
+  human:    '<circle cx="12" cy="8" r="3.4" stroke-width="2"/><path d="M5 20a7 7 0 0 1 14 0" stroke-width="2"/>',
+  agent:    '<rect x="4" y="7" width="16" height="12" rx="3" stroke-width="2"/><path d="M12 3v4M8.5 12v2M15.5 12v2" stroke-width="2"/>',
+  branch:   '<circle cx="6" cy="6" r="2.5" stroke-width="2"/><circle cx="6" cy="18" r="2.5" stroke-width="2"/><circle cx="18" cy="8" r="2.5" stroke-width="2"/><path d="M6 8.5v7M6 12h6a3 3 0 0 0 3-3v-.5" stroke-width="2"/>',
+  clock:    '<circle cx="12" cy="12" r="8.5" stroke-width="2"/><path d="M12 7.5V12l3 2" stroke-width="2"/>',
+  check:    '<path d="M5 12l5 5L20 6" stroke-width="2.6"/>',
+  alert:    '<path d="M12 8v5M12 16v.5" stroke-width="2.4"/><circle cx="12" cy="12" r="9" stroke-width="2"/>',
+  sun:      '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4 12H2M22 12h-2M5 5l1.5 1.5M17.5 17.5L19 19M19 5l-1.5 1.5M6.5 17.5L5 19"/>',
+  moon:     '<path d="M21 12.8A8.5 8.5 0 1 1 11.2 3 6.5 6.5 0 0 0 21 12.8z"/>'
+};
+function svg(path, cls) {
+  return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"'
+    + (cls ? ' class="'+cls+'"' : '') + '>' + path + '</svg>';
+}
+function fsvg(path) { // filled family/kind glyph on colored node -> use stroke=current, no fill
+  return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">' + path + '</svg>';
+}
+
+/* Event-kind -> family + icon (families keep a small validated palette;
+   per-kind identity comes from the icon, never color alone). */
+const KIND = {
+  Prompt:            { fam: 'intent',   ic: P.prompt },
+  IntentDeclaration: { fam: 'intent',   ic: P.intent },
+  Reasoning:         { fam: 'intent',   ic: P.reasoning },
+  ToolUse:           { fam: 'action',   ic: P.tooluse },
+  AttemptBoundary:   { fam: 'action',   ic: P.attempt },
+  Commit:            { fam: 'action',   ic: P.commit },
+  ContextSnapshot:   { fam: 'context',  ic: P.context },
+  AgentStart:        { fam: 'context',  ic: P.agentstart },
+  AgentEnd:          { fam: 'context',  ic: P.agentend },
+  Review:            { fam: 'judgment', ic: P.review },
+  Decision:          { fam: 'judgment', ic: P.decision },
+  ScopeViolation:    { fam: 'alert',    ic: P.scope }
+};
+const FAMILY = {
+  intent:   { label: 'Intent',   color: 'var(--fam-intent)' },
+  action:   { label: 'Action',   color: 'var(--fam-action)' },
+  context:  { label: 'Context',  color: 'var(--fam-context)' },
+  judgment: { label: 'Judgment', color: 'var(--fam-judgment)' },
+  alert:    { label: 'Alert',    color: 'var(--st-critical)' }
+};
+
+/* ------------------------------------------------------------------ *
+ * Domain data — braids, threads, contributors, events.                *
+ * Modeled on the docs: entity-relations, work-event, event-stories.   *
+ * ------------------------------------------------------------------ */
+const C = {
+  alice:  { id: 'ct_alice',  kind: 'human', handle: '@alice',      short: 'AL' },
+  bob:    { id: 'ct_bob',    kind: 'human', handle: '@bob',        short: 'BO' },
+  codex:  { id: 'ct_7f2a',   kind: 'agent', handle: 'codex-7f2a',  short: 'CX', job: 'implement gateway middleware', version: 'gpt-5-codex' },
+  child:  { id: 'ct_2a9c',   kind: 'agent', handle: 'codex-2a9c',  short: 'cx', job: 'evaluate token-bucket library', version: 'gpt-5-codex', parent: 'ct_7f2a' },
+  claude: { id: 'ct_9d1b',   kind: 'agent', handle: 'claude-9d1b', short: 'CL', job: 'update protocol docs', version: 'claude-opus' }
+};
+
+function ev(kind, contributor, detail, ts, cap, extra) {
+  return Object.assign({ kind, contributor, detail, ts, cap: cap || 'native' }, extra || {});
+}
+
+const BRAIDS = [
+  {
+    id: 'BRD-482', title: 'Add rate limiting to the API gateway', status: 'promoting',
+    issue: 'gh#482', opened: '2h ago',
+    threads: [
+      {
+        id: 'th_a1', scope: 'gateway/config', title: 'Human lane — config wiring',
+        contribs: [C.alice], verdict: 'PASS',
+        events: [
+          ev('Commit', C.alice, 'de41c02 — wire limiter config into gateway bootstrap', 'human_entry', 'wrapper'),
+          ev('Decision', C.alice, 'PASS — config verified against staging', 'human_entry', 'human_entry', { verdict: 'PASS' })
+        ]
+      },
+      {
+        id: 'th_b2', scope: 'gateway/middleware', title: 'Agent lane — limiter implementation',
+        contribs: [C.codex, C.child], verdict: 'PASS',
+        events: [
+          ev('AgentStart', C.codex, 'gpt-5-codex · loaded AGENTS.md, gateway/CLAUDE.md', 'native', 'native'),
+          ev('Prompt', C.codex, '"Add a 100 req/min per-key token-bucket limiter to gateway middleware."', 'human_entry', 'human_entry'),
+          ev('IntentDeclaration', C.codex, 'Implement sliding-window limiter in middleware/ratelimit.go', 'native', 'native'),
+          ev('ContextSnapshot', C.codex, '4 files observed — ratelimit.go, router.go, config.go, redis.go', 'extraction', 'extraction'),
+          ev('AttemptBoundary', C.codex, 'STARTED — token bucket backed by Redis', 'native', 'native'),
+          ev('AttemptBoundary', C.codex, 'DELEGATED → codex-2a9c (evaluate token-bucket library)', 'native', 'native', { delegate: true }),
+          ev('AgentEnd', C.child, 'sub-agent completed — recommended golang.org/x/time/rate', 'native', 'native'),
+          ev('ToolUse', C.codex, 'apply_patch middleware/ratelimit.go (+128 −4) · ok', 'native', 'native'),
+          ev('Commit', C.codex, 'a7c19d4 — add per-key token bucket limiter', 'native', 'wrapper'),
+          ev('AgentEnd', C.codex, 'completed · 48.2k tokens · $0.31', 'native', 'native'),
+          ev('Decision', C.codex, 'PASS — sub-agent work kept; limiter passes unit + load tests', 'native', 'native', { verdict: 'PASS' })
+        ]
+      },
+      {
+        id: 'th_c3', scope: 'docs', title: 'Agent lane — docs update',
+        contribs: [C.claude], verdict: 'NEEDS_HUMAN',
+        events: [
+          ev('AgentStart', C.claude, 'claude-opus · loaded docs/CLAUDE.md', 'native', 'native'),
+          ev('ContextSnapshot', C.claude, '2 files observed — work-event.md, overview.md', 'extraction', 'extraction'),
+          ev('ScopeViolation', C.claude, 'read gateway/middleware/ratelimit.go — outside declared scope "docs"', 'native', 'native'),
+          ev('ToolUse', C.claude, 'apply_patch docs/protocol/work-event.md (+9 −1) · ok', 'native', 'native'),
+          ev('Decision', C.claude, 'NEEDS_HUMAN — out-of-scope read needs a human to confirm', 'native', 'native', { verdict: 'NEEDS_HUMAN' })
+        ]
+      }
+    ],
+    reviews: []
+  },
+  {
+    id: 'BRD-479', title: 'Migrate auth service to Ed25519 signing', status: 'in_review',
+    issue: 'gh#479', opened: '6h ago',
+    threads: [
+      { id: 'th_d1', scope: 'auth/signing', title: 'Agent lane — key rotation', contribs: [C.codex], verdict: 'PASS',
+        events: [
+          ev('AgentStart', C.codex, 'gpt-5-codex session started', 'native', 'native'),
+          ev('IntentDeclaration', C.codex, 'Replace RSA signer with Ed25519 across auth/signing', 'native', 'native'),
+          ev('ToolUse', C.codex, 'apply_patch auth/signing/signer.go · ok', 'native', 'native'),
+          ev('Commit', C.codex, 'b93f7e1 — swap to Ed25519 signer', 'native', 'wrapper'),
+          ev('Decision', C.codex, 'PASS — all signature round-trips green', 'native', 'native', { verdict: 'PASS' })
+        ] },
+      { id: 'th_d2', scope: 'auth/verify', title: 'Human lane — verifier review', contribs: [C.alice], verdict: 'PASS',
+        events: [
+          ev('Commit', C.alice, 'c01a8f5 — update verifier to accept Ed25519', 'human_entry', 'wrapper'),
+          ev('Decision', C.alice, 'PASS', 'human_entry', 'human_entry', { verdict: 'PASS' })
+        ] }
+    ],
+    reviews: [
+      { subject: 'BRAID', target: 'BRD-479', by: C.bob, verdict: 'approved' }
+    ]
+  },
+  {
+    id: 'BRD-501', title: 'Fix flaky checkout integration tests', status: 'promoted',
+    issue: 'gh#501', opened: '1d ago',
+    threads: [
+      { id: 'th_e1', scope: 'checkout/tests', title: 'Agent lane — deflake', contribs: [C.codex], verdict: 'PASS',
+        events: [
+          ev('Prompt', C.codex, '"Fix the flaky checkout webhook test."', 'human_entry', 'human_entry'),
+          ev('Reasoning', C.codex, 'Race on webhook fixture teardown; add deterministic clock', 'extraction', 'extraction'),
+          ev('ToolUse', C.codex, 'apply_patch checkout/tests/webhook_test.go · ok', 'native', 'native'),
+          ev('Commit', C.codex, 'ee20b41 — deterministic clock in webhook test', 'native', 'wrapper'),
+          ev('Decision', C.codex, 'PASS — 200/200 runs green', 'native', 'native', { verdict: 'PASS' })
+        ] },
+      { id: 'th_e2', scope: 'ci', title: 'Human lane — CI confirm', contribs: [C.alice], verdict: 'PASS',
+        events: [ ev('Decision', C.alice, 'PASS — pipeline stable', 'human_entry', 'human_entry', { verdict: 'PASS' }) ] }
+    ],
+    reviews: [ { subject: 'THREAD', target: 'th_e1', by: C.bob, verdict: 'approved' } ]
+  },
+  {
+    id: 'BRD-508', title: 'Refactor context-snapshot batching', status: 'active',
+    issue: 'gh#508', opened: '40m ago',
+    threads: [
+      { id: 'th_f1', scope: 'sdk/snapshot', title: 'Agent lane — batching', contribs: [C.codex], verdict: 'OPEN',
+        events: [
+          ev('AgentStart', C.codex, 'gpt-5-codex session started', 'native', 'native'),
+          ev('Prompt', C.codex, '"Batch ContextSnapshot events to cut event volume."', 'human_entry', 'human_entry'),
+          ev('IntentDeclaration', C.codex, 'Coalesce file observations into one snapshot per 5s window', 'native', 'native'),
+          ev('ToolUse', C.codex, 'apply_patch sdk/snapshot/batch.go · ok', 'native', 'native')
+        ] }
+    ],
+    reviews: []
+  },
+  {
+    id: 'BRD-467', title: 'Docs: expand event-stories walkthrough', status: 'needs_human',
+    issue: 'gh#467', opened: '3h ago',
+    threads: [
+      { id: 'th_g1', scope: 'docs/stories', title: 'Agent lane — story authoring', contribs: [C.claude], verdict: 'NEEDS_HUMAN',
+        events: [
+          ev('AgentStart', C.claude, 'claude-opus session started', 'native', 'native'),
+          ev('IntentDeclaration', C.claude, 'Add a review-and-promote narrative to event-stories.md', 'native', 'native'),
+          ev('ToolUse', C.claude, 'apply_patch docs/protocol/event-stories.md · ok', 'native', 'native'),
+          ev('Decision', C.claude, 'NEEDS_HUMAN — needs a maintainer to confirm tone', 'native', 'native', { verdict: 'NEEDS_HUMAN' })
+        ] }
+    ],
+    reviews: []
+  }
+];
+
+/* ------------------------------------------------------------------ *
+ * Derived metrics                                                     *
+ * ------------------------------------------------------------------ */
+function allThreads() { return BRAIDS.flatMap(b => b.threads); }
+function allEvents() { return allThreads().flatMap(t => t.events); }
+function contributorSet() {
+  const m = new Map();
+  allThreads().forEach(t => t.contribs.forEach(c => m.set(c.id, c)));
+  return [...m.values()];
+}
+const STATUS_PILL = {
+  promoting:   { cls: 'warn',     label: 'Promoting',   ic: P.clock },
+  in_review:   { cls: 'neutral',  label: 'In review',   ic: P.review },
+  promoted:    { cls: 'good',     label: 'Promoted',    ic: P.check },
+  active:      { cls: 'neutral',  label: 'Active',      ic: P.clock },
+  needs_human: { cls: 'serious',  label: 'Needs human', ic: P.alert }
+};
+const VERDICT = {
+  PASS:        { cls: 'good',     label: 'PASS',        ic: P.check },
+  FAIL:        { cls: 'critical', label: 'FAIL',        ic: P.alert },
+  NEEDS_HUMAN: { cls: 'serious',  label: 'NEEDS HUMAN', ic: P.alert },
+  ABORTED:     { cls: 'neutral',  label: 'ABORTED',     ic: P.agentend },
+  OPEN:        { cls: 'neutral',  label: 'OPEN',        ic: P.clock }
+};
+
+/* ---------- Rendering ---------- */
+let activeBraid = 0, activeThread = 0;
+
+function avatar(c) {
+  return '<span class="av ' + c.kind + '" title="' + c.handle + ' (' + c.kind + ')">' + c.short + '</span>';
+}
+function pill(cls, label, ic) {
+  return '<span class="pill ' + cls + '">' + fsvg(ic) + label + '</span>';
+}
+
+function renderKPIs() {
+  const threads = allThreads();
+  const events = allEvents();
+  const contribs = contributorSet();
+  const humans = contribs.filter(c => c.kind === 'human').length;
+  const agents = contribs.filter(c => c.kind === 'agent').length;
+  const decisions = events.filter(e => e.kind === 'Decision');
+  const passes = decisions.filter(e => e.verdict === 'PASS').length;
+  const pendingReviews = BRAIDS.filter(b => b.status === 'in_review' || b.status === 'promoting').length;
+  const promotedToday = BRAIDS.filter(b => b.status === 'promoted').length;
+
+  // 24h sparkline (illustrative hourly event counts)
+  const spark = [3,5,4,7,6,9,8,11,7,10,13,9];
+  const max = Math.max(...spark), w = 68, h = 26;
+  const pts = spark.map((v,i) => (i/(spark.length-1)*w).toFixed(1) + ',' + (h - v/max*h).toFixed(1)).join(' ');
+  const sparkSvg = '<svg class="kpi-spark" width="'+w+'" height="'+h+'" viewBox="0 0 '+w+' '+h+'" fill="none">'
+    + '<polyline points="'+pts+'" stroke="var(--fam-action)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>'
+    + '<circle cx="'+w+'" cy="'+(h - spark[spark.length-1]/max*h).toFixed(1)+'" r="2.6" fill="var(--fam-action)"/></svg>';
+
+  const tiles = [
+    { label: 'Active braids', value: BRAIDS.length, sub: '<span class="up">+2</span> vs yesterday' },
+    { label: 'Open threads', value: threads.filter(t => t.verdict === 'OPEN' || t.verdict === 'NEEDS_HUMAN').length + ' / ' + threads.length, sub: 'open / total' },
+    { label: 'Contributors', value: contribs.length, sub: '<span class="split"><b>'+humans+'</b> human · <b>'+agents+'</b> agent</span>' },
+    { label: 'Events (24h)', value: events.length, sub: '<span class="up">+18%</span> volume', spark: sparkSvg },
+    { label: 'Pending reviews', value: pendingReviews, sub: 'awaiting a vouch' },
+    { label: 'Promoted today', value: promotedToday, sub: passes + ' passing decisions' }
+  ];
+  document.getElementById('kpis').innerHTML = tiles.map(t =>
+    '<div class="kpi"><div class="kpi-label">'+t.label+'</div>'
+    + '<div class="kpi-value tnum">'+t.value+'</div>'
+    + '<div class="kpi-sub">'+t.sub+'</div>' + (t.spark || '') + '</div>'
+  ).join('');
+}
+
+function renderBraidList() {
+  document.getElementById('braidCount').textContent = BRAIDS.length + ' total';
+  document.getElementById('braidList').innerHTML = BRAIDS.map((b, i) => {
+    const sp = STATUS_PILL[b.status];
+    const contribs = [...new Map(b.threads.flatMap(t => t.contribs).map(c => [c.id, c])).values()];
+    return '<button class="braid-row ' + (i === activeBraid ? 'active' : '') + '" data-braid="' + i + '">'
+      + '<div class="id">' + b.id + ' · ' + b.issue + '</div>'
+      + '<div class="title">' + b.title + '</div>'
+      + '<div class="braid-meta">'
+      +   pill(sp.cls, sp.label, sp.ic)
+      +   '<span class="avatars">' + contribs.map(avatar).join('') + '</span>'
+      +   '<span class="mini">' + fsvg(P.branch) + b.threads.length + '</span>'
+      + '</div></button>';
+  }).join('');
+  document.querySelectorAll('.braid-row').forEach(el =>
+    el.addEventListener('click', () => { activeBraid = +el.dataset.braid; activeThread = 0; renderAll(); }));
+}
+
+function renderDetail() {
+  const b = BRAIDS[activeBraid];
+  const sp = STATUS_PILL[b.status];
+  const events = b.threads.flatMap(t => t.events);
+  document.getElementById('detailHead').innerHTML =
+    '<div class="id">' + b.id + ' · ' + b.issue + ' · opened ' + b.opened + '</div>'
+    + '<h2>' + b.title + '</h2>'
+    + '<div class="detail-facts">'
+    + '<span>' + pill(sp.cls, sp.label, sp.ic) + '</span>'
+    + '<span><b>' + b.threads.length + '</b> threads</span>'
+    + '<span><b>' + events.length + '</b> events</span>'
+    + '<span><b>' + events.filter(e => e.kind === 'Decision').length + '</b> decisions</span>'
+    + (events.some(e => e.kind === 'ScopeViolation') ? '<span>' + pill('critical', '1 scope violation', P.scope) + '</span>' : '')
+    + '</div>';
+
+  document.getElementById('lanes').innerHTML = b.threads.map((t, i) => {
+    const v = VERDICT[t.verdict];
+    const strip = t.events.map(e => {
+      const k = KIND[e.kind];
+      return '<span class="evtick f-' + k.fam + '" title="' + e.kind + '">' + fsvg(k.ic) + '</span>';
+    }).join('');
+    const contribs = t.contribs.map(c =>
+      '<span class="contrib-chip">' + avatar(c) + c.handle + '<span class="kind">' + c.kind + '</span></span>').join('');
+    return '<div class="lane ' + (i === activeThread ? 'active' : '') + '" data-thread="' + i + '">'
+      + '<div class="lane-top">'
+      +   '<span class="lane-scope">' + t.scope + '</span>'
+      +   '<span class="lane-title"><span class="tid">' + t.id + '</span>' + t.title + '</span>'
+      +   '<span style="margin-left:auto">' + pill(v.cls, v.label, v.ic) + '</span>'
+      + '</div>'
+      + '<div class="lane-bottom"><div class="contribs">' + contribs + '</div>'
+      +   '<div class="evstrip">' + strip + '</div></div>'
+      + '</div>';
+  }).join('');
+  document.querySelectorAll('.lane').forEach(el =>
+    el.addEventListener('click', () => { activeThread = +el.dataset.thread; renderTimeline(); renderLineage(); highlightLane(); }));
+}
+function highlightLane() {
+  document.querySelectorAll('.lane').forEach((el, i) => el.classList.toggle('active', i === activeThread));
+}
+
+function relTime(i, n) { // synthetic ascending timestamps
+  const mins = (n - i) * 3 + 1;
+  return mins < 60 ? mins + 'm ago' : Math.round(mins/60) + 'h ago';
+}
+function renderTimeline() {
+  const t = BRAIDS[activeBraid].threads[activeThread];
+  document.getElementById('tlCount').textContent = t.id + ' · ' + t.events.length + ' events';
+  const n = t.events.length;
+  document.getElementById('timeline').innerHTML = t.events.map((e, i) => {
+    const k = KIND[e.kind];
+    const fam = FAMILY[k.fam];
+    const verdictTag = e.verdict ? ' ' + pill(VERDICT[e.verdict].cls, VERDICT[e.verdict].label, VERDICT[e.verdict].ic) : '';
+    const delegateTag = e.delegate ? ' <span class="cap" style="color:var(--fam-action);border-color:var(--fam-action)">delegated</span>' : '';
+    return '<div class="tl-item">'
+      + '<div class="tl-rail"><span class="tl-node f-' + k.fam + '">' + fsvg(k.ic) + '</span><span class="tl-line"></span></div>'
+      + '<div class="tl-body">'
+      +   '<div class="tl-kind">' + e.kind + verdictTag + delegateTag + '</div>'
+      +   '<div class="tl-detail">' + e.detail + '</div>'
+      +   '<div class="tl-meta"><span class="cap">' + e.cap + '</span>'
+      +     '<span>' + avatarInline(e.contributor) + '</span>'
+      +     '<span>' + relTime(i, n) + '</span></div>'
+      + '</div></div>';
+  }).join('');
+}
+function avatarInline(c) {
+  return '<span style="display:inline-flex;align-items:center;gap:5px">' + avatar(c) + c.handle + '</span>';
+}
+
+function renderLineage() {
+  const t = BRAIDS[activeBraid].threads[activeThread];
+  const parents = t.contribs.filter(c => !c.parent);
+  const children = t.contribs.filter(c => c.parent);
+  const box = c => '<div class="lin-node"><span class="av ' + c.kind + '">' + c.short + '</span>'
+    + '<div><div class="lin-name">' + c.handle + ' <span class="cap">' + c.kind + '</span></div>'
+    + '<div class="lin-job">' + (c.job || (c.kind === 'human' ? 'direct contributor' : 'agent session')) + '</div></div></div>';
+  let html = parents.map(p => {
+    const kids = children.filter(ch => ch.parent === p.id);
+    return box(p) + kids.map(k => '<div class="lin-child">' + box(k) + '</div>').join('');
+  }).join('<div style="height:10px"></div>');
+  if (!parents.length && children.length) html = children.map(box).join('');
+  document.getElementById('lineage').innerHTML = html
+    + (children.length ? '<p style="font-size:.75rem;color:var(--subtle);margin:12px 0 0">Sub-agents are traced by <span class="mono">spawned_by_contributor_id</span>; the parent decision rolls up their outcome.</p>' : '');
+}
+
+function renderGate() {
+  const b = BRAIDS[activeBraid];
+  const decisions = b.threads.map(t => t.verdict);
+  const allDecided = decisions.every(v => v !== 'OPEN');
+  const allPass = decisions.every(v => v === 'PASS');
+  const hasReview = b.reviews.length > 0;
+  const scopes = b.threads.map(t => t.scope);
+  const disjoint = new Set(scopes).size === scopes.length;
+
+  const gateState = document.getElementById('gateState');
+  const ready = allPass && hasReview && disjoint;
+  gateState.innerHTML = ready ? pill('good', 'Ready', P.check)
+    : (b.status === 'promoted' ? pill('good', 'Promoted', P.check) : pill('warn', 'Blocked', P.clock));
+
+  const items = [
+    { ok: allDecided, title: 'All threads decided',
+      sub: allDecided ? 'Every thread has a terminal verdict' : (decisions.filter(v => v==='OPEN').length + ' thread still open') },
+    { ok: allPass, title: 'All verdicts pass',
+      sub: allPass ? 'No blocking decisions' : (decisions.filter(v => v!=='PASS' && v!=='OPEN').length + ' thread needs attention (' + decisions.filter(v=>v==='NEEDS_HUMAN').length + ' needs human)') },
+    { ok: hasReview, title: 'Reviewed & vouched',
+      sub: hasReview ? (b.reviews.length + ' review event(s) recorded') : 'No Review event yet' },
+    { ok: disjoint, title: 'Disjoint thread scopes',
+      sub: disjoint ? 'No two threads claim the same scope' : 'Overlapping scopes detected' }
+  ];
+  document.getElementById('gate').innerHTML = items.map(it =>
+    '<div class="gate-item"><span class="gate-ic ' + (it.ok ? 'ok' : 'block') + '">'
+    + fsvg(it.ok ? P.check : P.clock) + '</span>'
+    + '<div class="gate-txt"><div class="g-title">' + it.title + '</div><div class="g-sub">' + it.sub + '</div></div></div>'
+  ).join('');
+}
+
+function renderReviews() {
+  const b = BRAIDS[activeBraid];
+  const el = document.getElementById('reviews');
+  if (!b.reviews.length) {
+    el.innerHTML = '<p style="font-size:.82rem;color:var(--muted);margin:4px 0">No review events yet. A reviewer emits a '
+      + '<span class="mono">Review</span> event naming the subjects they examined.</p>';
+    return;
+  }
+  el.innerHTML = b.reviews.map(r =>
+    '<div class="subj"><span class="k">' + r.subject + '</span>'
+    + '<span style="flex:1">' + avatarInline(r.by) + ' reviewed <span class="mono">' + r.target + '</span></span>'
+    + pill('good', r.verdict, P.check) + '</div>'
+  ).join('');
+}
+
+function renderDistribution() {
+  const events = allEvents();
+  const byFam = {};
+  Object.keys(FAMILY).forEach(f => byFam[f] = { count: 0, kinds: {} });
+  events.forEach(e => {
+    const fam = KIND[e.kind].fam;
+    byFam[fam].count++;
+    byFam[fam].kinds[e.kind] = (byFam[fam].kinds[e.kind] || 0) + 1;
+  });
+  const total = events.length;
+  const max = Math.max(...Object.values(byFam).map(f => f.count));
+  document.getElementById('distTotal').textContent = total + ' events across ' + allThreads().length + ' threads';
+
+  document.getElementById('distChart').innerHTML = Object.entries(FAMILY).map(([key, f]) => {
+    const c = byFam[key].count;
+    return '<div class="dist">'
+      + '<div class="dlabel"><span class="swatch" style="background:' + f.color + '"></span>' + f.label + '</div>'
+      + '<div class="track"><div class="fill" style="width:' + (c/max*100) + '%;background:' + f.color + '"></div></div>'
+      + '<div class="dval">' + c + '</div></div>';
+  }).join('');
+
+  // Table view (accessibility fallback — kinds enumerated)
+  const rows = Object.entries(FAMILY).flatMap(([key, f]) =>
+    Object.entries(byFam[key].kinds).sort((a,b)=>b[1]-a[1]).map(([kind, n]) =>
+      '<tr><td><span class="swatch" style="display:inline-block;width:10px;height:10px;border-radius:3px;background:'
+      + f.color + ';margin-right:8px"></span>' + f.label + '</td><td>' + kind + '</td><td class="n">' + n + '</td></tr>'));
+  document.getElementById('distTable').innerHTML =
+    '<table class="evtable"><thead><tr><th>Family</th><th>Payload kind</th><th>Count</th></tr></thead><tbody>'
+    + rows.join('') + '</tbody></table>';
+}
+
+function renderAll() {
+  renderKPIs();
+  renderBraidList();
+  renderDetail();
+  renderTimeline();
+  renderLineage();
+  renderGate();
+  renderReviews();
+  renderDistribution();
+}
+
+/* ---------- Theme ---------- */
+function setThemeIcon() {
+  const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+  document.getElementById('themeIcon').innerHTML = dark ? P.sun : P.moon;
+}
+document.getElementById('themeBtn').addEventListener('click', () => {
+  const cur = document.documentElement.getAttribute('data-theme');
+  document.documentElement.setAttribute('data-theme', cur === 'dark' ? 'light' : 'dark');
+  setThemeIcon();
+});
+if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+  document.documentElement.setAttribute('data-theme', 'dark');
+}
+setThemeIcon();
+
+/* ---------- Distribution table toggle ---------- */
+document.getElementById('distToggle').addEventListener('click', (e) => {
+  const chart = document.getElementById('distChart');
+  const table = document.getElementById('distTable');
+  const showingTable = !table.classList.contains('hidden');
+  table.classList.toggle('hidden', !showingTable ? false : true);
+  chart.classList.toggle('hidden', showingTable ? false : true);
+  e.target.textContent = showingTable ? 'Table view' : 'Chart view';
+});
+
+renderAll();
+</script>
+</body>
+</html>

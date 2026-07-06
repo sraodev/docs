@@ -57,6 +57,7 @@ markdown_extensions:
 
 nav:
   - Home: index.md
+  - Console: dashboard/index.html
   - Protocol:
       - Overview: protocol/overview.md
       - Entity Relations: protocol/entity-relations.md
