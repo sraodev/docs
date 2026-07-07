@@ -1,907 +1,760 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="light">
+<html lang="en">
 <head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Braid Console</title>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>BraidLabs — Braid Console</title>
 <style>
-/*
-  Braid Console — a prototype dashboard for the Braid protocol.
-  Self-contained: no external fonts, scripts, or network requests.
-  Colors mirror docs/stylesheets/brand.css brand tokens.
-  The domain model (braids -> threads -> contributors -> WorkEvents ->
-  decisions/reviews) is taken directly from the docs in this repo.
-*/
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
 :root {
-  --purple: #5c2d4a;
-  --purple-2: #7a3d63;
-  --ink: #1d1317;
-  --text: #1d1317;
-  --muted: #6e5858;
-  --subtle: #9a8080;
-  --canvas: #f8f5fd;
-  --surface: #ffffff;
-  --surface-2: #fbf9ff;
-  --border: #ddd5f0;
-  --border-2: #ece7f7;
-  --code: #f0e8e4;
-  --shadow: 0 1px 2px rgba(29,19,23,.05), 0 8px 24px rgba(92,45,74,.06);
-  --shadow-lg: 0 4px 12px rgba(29,19,23,.08), 0 24px 48px rgba(92,45,74,.10);
+  --bg: #FAFAF7;
+  --paper: #FFFFFF;
+  --paper-soft: #FCFAF5;
+  --ink: #14141F;
+  --ink-soft: #4A4A55;
+  --ink-mid: #6E6E78;
+  --ink-faint: #A5A5AE;
+  --rule: #ECE9DF;
+  --rule-soft: #F3F1E8;
+  --purple: #4D44B2;
+  --purple-hover: #3D35A0;
+  --purple-soft: #EAE7F7;
+  --purple-faint: #F5F3FB;
+  --amber: #B8842A;
+  --amber-soft: #FAF1DE;
+  --teal: #2B7570;
+  --teal-soft: #E2F0EE;
+  --green: #3F8454;
+  --green-soft: #E6F0E9;
+  --red: #B04848;
+  --red-soft: #F7E8E8;
 
-  /* Event-family categorical palette (CVD + contrast validated) */
-  --fam-intent: #5b53c9;
-  --fam-action: #0f9488;
-  --fam-context: #c2410c;
-  --fam-judgment: #a8377a;
+  --side-bg: #14141F;
+  --side-fg: #C8C5DA;
+  --side-fg-dim: #7A7790;
+  --side-fg-active: #FFFFFF;
+  --side-rule: #25253A;
+  --side-hover: #1E1E2E;
 
-  /* Reserved status palette (verdicts) — always paired with icon + label */
-  --st-good: #0ca30c;
-  --st-good-ink: #0a7d0a;
-  --st-warn: #b7791f;
-  --st-serious: #c2410c;
-  --st-critical: #d03b3b;
-
-  --font: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --font-display: "Space Grotesk", var(--font);
-  --mono: "SFMono-Regular", ui-monospace, Consolas, "Liberation Mono", Menlo, monospace;
-  --r-sm: 6px; --r-md: 12px; --r-lg: 16px;
-}
-:root[data-theme="dark"] {
-  --purple: #c79bd6;
-  --purple-2: #b98bcb;
-  --ink: #f4eef6;
-  --text: #ece4ef;
-  --muted: #b9a3b3;
-  --subtle: #8f7c8a;
-  --canvas: #150e13;
-  --surface: #211820;
-  --surface-2: #291e28;
-  --border: #392c39;
-  --border-2: #33283340;
-  --code: #2a1f29;
-  --shadow: 0 1px 2px rgba(0,0,0,.3), 0 8px 24px rgba(0,0,0,.28);
-  --shadow-lg: 0 4px 12px rgba(0,0,0,.4), 0 24px 48px rgba(0,0,0,.4);
-
-  --fam-intent: #8b83f0;
-  --fam-action: #12a596;
-  --fam-context: #d17434;
-  --fam-judgment: #c76399;
-
-  --st-good: #35c135;
-  --st-good-ink: #7fe07f;
-  --st-warn: #e0a94a;
-  --st-serious: #e0803f;
-  --st-critical: #e66767;
+  --mono: 'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace;
 }
 
-* { box-sizing: border-box; }
-html, body { margin: 0; padding: 0; }
 body {
-  background: var(--canvas);
-  color: var(--text);
-  font-family: var(--font);
-  font-size: 15px;
-  line-height: 1.5;
+  font-family: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', Helvetica, sans-serif;
+  background: var(--bg);
+  color: var(--ink);
+  line-height: 1.55;
   -webkit-font-smoothing: antialiased;
+  font-feature-settings: 'ss01', 'kern', 'cv11';
+  font-size: 14px;
 }
-h1,h2,h3,h4 { font-family: var(--font-display); font-weight: 600; margin: 0; letter-spacing: -.01em; }
-a { color: var(--purple); }
-.mono { font-family: var(--mono); font-size: .82em; }
-.tnum { font-variant-numeric: tabular-nums; }
 
-/* ---------- Header ---------- */
-.app-header {
-  position: sticky; top: 0; z-index: 20;
-  display: flex; align-items: center; gap: 16px;
-  padding: 14px 28px;
-  background: color-mix(in srgb, var(--canvas) 88%, transparent);
-  backdrop-filter: saturate(1.4) blur(10px);
-  border-bottom: 1px solid var(--border);
-}
-.brand { display: flex; align-items: center; gap: 12px; }
-.brand-mark { width: 34px; height: 34px; display: block; }
-.brand-name { font-family: var(--font-display); font-weight: 700; font-size: 1.15rem; letter-spacing: -.02em; }
-.brand-name span { color: var(--purple); }
-.brand-tag {
-  font-size: .68rem; text-transform: uppercase; letter-spacing: .14em;
-  color: var(--subtle); border: 1px solid var(--border); border-radius: 999px;
-  padding: 3px 10px; font-weight: 600;
-}
-.header-spacer { flex: 1; }
-.gate-pill {
-  display: inline-flex; align-items: center; gap: 8px;
-  font-size: .8rem; font-weight: 600; color: var(--muted);
-  border: 1px solid var(--border); border-radius: 999px; padding: 6px 12px;
-  background: var(--surface);
-}
-.gate-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--st-warn); box-shadow: 0 0 0 3px color-mix(in srgb, var(--st-warn) 22%, transparent); }
-.icon-btn {
-  display: inline-grid; place-items: center; width: 38px; height: 38px;
-  border: 1px solid var(--border); border-radius: 10px; background: var(--surface);
-  color: var(--text); cursor: pointer; transition: background .15s, border-color .15s;
-}
-.icon-btn:hover { background: var(--surface-2); border-color: var(--purple); }
-.icon-btn svg { width: 18px; height: 18px; }
+.app { display: grid; grid-template-columns: 232px 1fr; min-height: 100vh; }
 
-/* ---------- Layout ---------- */
-.wrap { max-width: 1320px; margin: 0 auto; padding: 24px 28px 64px; }
-.page-head { margin-bottom: 20px; }
-.page-head h1 { font-size: 1.55rem; }
-.page-head p { color: var(--muted); margin: 6px 0 0; max-width: 60ch; }
+/* ─────────── Sidebar ─────────── */
+.side {
+  background: var(--side-bg);
+  color: var(--side-fg);
+  padding: 20px 0;
+  position: sticky; top: 0; height: 100vh;
+  display: flex; flex-direction: column;
+}
+.side-brand {
+  font-size: 14px; font-weight: 700; color: var(--side-fg-active);
+  padding: 4px 22px 22px; letter-spacing: 0.2px;
+  display: flex; align-items: center; gap: 10px;
+}
+.side-brand-mark {
+  width: 24px; height: 24px; border-radius: 6px; flex-shrink: 0;
+  background: linear-gradient(135deg, #6B5FD4, var(--purple));
+  display: grid; place-items: center;
+}
+.side-brand-mark svg { width: 15px; height: 15px; color: #fff; }
+.side-section { margin-bottom: 20px; }
+.side-label {
+  font-size: 10.5px; color: var(--side-fg-dim); text-transform: uppercase;
+  letter-spacing: 1px; padding: 0 22px 8px; font-weight: 600;
+}
+.side-link {
+  display: flex; align-items: center; gap: 11px; padding: 7px 22px;
+  font-size: 13px; color: var(--side-fg); cursor: pointer;
+  border-left: 2px solid transparent; transition: background .1s, color .1s;
+}
+.side-link:hover { background: var(--side-hover); color: var(--side-fg-active); }
+.side-link.active { background: var(--side-hover); color: var(--side-fg-active); border-left-color: var(--purple); }
+.side-link .ico { width: 16px; height: 16px; flex-shrink: 0; opacity: .85; }
+.side-link .count {
+  margin-left: auto; font-size: 11px; color: var(--side-fg-dim);
+  background: rgba(255,255,255,.05); padding: 1px 7px; border-radius: 9px; font-weight: 500;
+}
+.side-foot {
+  margin-top: auto; padding: 16px 22px; border-top: 1px solid var(--side-rule);
+  display: flex; align-items: center; gap: 10px; font-size: 12px;
+}
+.side-avatar {
+  width: 30px; height: 30px; border-radius: 50%; flex-shrink: 0;
+  background: linear-gradient(135deg, #C88A3A, var(--amber));
+  display: grid; place-items: center; color: #fff; font-weight: 600; font-size: 11px;
+}
+.side-foot-name { color: var(--side-fg-active); font-weight: 500; font-size: 12px; }
+.side-foot-team { color: var(--side-fg-dim); font-size: 11px; }
 
-/* ---------- KPI row ---------- */
-.kpis {
-  display: grid; grid-template-columns: repeat(6, 1fr); gap: 14px; margin-bottom: 24px;
-}
-.kpi {
-  background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-md);
-  padding: 16px 16px 14px; box-shadow: var(--shadow); position: relative; overflow: hidden;
-}
-.kpi-label { font-size: .74rem; color: var(--muted); font-weight: 600; letter-spacing: .02em; }
-.kpi-value { font-family: var(--font-display); font-weight: 600; font-size: 2rem; line-height: 1.1; margin-top: 6px; }
-.kpi-sub { font-size: .74rem; color: var(--subtle); margin-top: 4px; display: flex; gap: 8px; align-items: center; }
-.kpi-sub .up { color: var(--st-good-ink); font-weight: 600; }
-.kpi-spark { position: absolute; right: 12px; bottom: 10px; opacity: .9; }
-.split { display: inline-flex; gap: 6px; align-items: center; }
-.split b { font-weight: 600; color: var(--text); }
+/* ─────────── Main ─────────── */
+.main { padding: 30px 40px 72px; max-width: 1180px; }
 
-/* ---------- Grid columns ---------- */
-.cols { display: grid; grid-template-columns: 320px 1fr 360px; gap: 18px; align-items: start; }
-.panel {
-  background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg);
-  box-shadow: var(--shadow);
+.topbar { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 26px; gap: 24px; }
+.topbar-left .eyebrow {
+  font-size: 11px; letter-spacing: 1.4px; text-transform: uppercase;
+  color: var(--purple); font-weight: 600; margin-bottom: 7px;
+  display: flex; align-items: center; gap: 8px;
 }
-.panel-head {
-  display: flex; align-items: center; gap: 8px; padding: 14px 16px 12px;
-  border-bottom: 1px solid var(--border-2);
+.topbar-left .eyebrow .braidid {
+  font-family: var(--mono); font-size: 10.5px; color: var(--ink-mid);
+  background: var(--paper); border: 1px solid var(--rule); padding: 1px 7px; border-radius: 4px; letter-spacing: 0;
 }
-.panel-head h3 { font-size: .95rem; }
-.panel-head .count { margin-left: auto; font-size: .74rem; color: var(--subtle); font-weight: 600; }
-.panel-body { padding: 12px; }
+.topbar-left h1 { font-size: 23px; font-weight: 600; color: var(--ink); letter-spacing: -0.5px; }
+.topbar-left .sub { font-size: 13px; color: var(--ink-mid); margin-top: 4px; display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.topbar-left .sub .sep { color: var(--ink-faint); }
+.topbar-right { display: flex; gap: 8px; align-items: center; flex-shrink: 0; }
 
-/* ---------- Braid list ---------- */
-.braid-row {
-  display: block; width: 100%; text-align: left; cursor: pointer;
-  border: 1px solid transparent; border-radius: var(--r-md);
-  padding: 12px; background: transparent; color: inherit; font: inherit;
-  transition: background .12s, border-color .12s; margin-bottom: 4px;
+.btn {
+  background: var(--paper); border: 1px solid var(--rule); color: var(--ink);
+  padding: 8px 15px; border-radius: 7px; font-size: 12.5px; font-weight: 500;
+  cursor: pointer; font-family: inherit; letter-spacing: .1px; transition: all .12s;
+  display: inline-flex; align-items: center; gap: 7px;
 }
-.braid-row:hover { background: var(--surface-2); }
-.braid-row.active { background: var(--surface-2); border-color: var(--purple); box-shadow: inset 3px 0 0 var(--purple); }
-.braid-row .id { font-size: .72rem; color: var(--subtle); font-weight: 600; letter-spacing: .04em; }
-.braid-row .title { font-weight: 600; font-size: .92rem; margin: 2px 0 8px; line-height: 1.3; }
-.braid-meta { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.avatars { display: inline-flex; }
-.avatars .av { margin-left: -6px; }
-.avatars .av:first-child { margin-left: 0; }
-.mini { font-size: .72rem; color: var(--muted); display: inline-flex; align-items: center; gap: 4px; }
-.mini svg { width: 13px; height: 13px; }
+.btn:hover { border-color: var(--ink-faint); }
+.btn svg { width: 14px; height: 14px; }
+.btn-primary { background: var(--purple); border-color: var(--purple); color: #fff; }
+.btn-primary:hover { background: var(--purple-hover); border-color: var(--purple-hover); }
+.btn-primary:disabled { background: var(--ink-faint); border-color: var(--ink-faint); cursor: not-allowed; opacity: .6; }
 
-/* Avatar */
-.av {
-  width: 22px; height: 22px; border-radius: 50%; display: inline-grid; place-items: center;
-  font-size: .62rem; font-weight: 700; color: #fff; border: 2px solid var(--surface);
-  box-shadow: 0 0 0 1px var(--border);
-}
-.av.human { background: linear-gradient(135deg, var(--purple), var(--purple-2)); }
-.av.agent { background: linear-gradient(135deg, #0f766e, #0f9488); }
-:root[data-theme="dark"] .av.human { color: #1d1317; }
-
-/* Status pills */
+/* status pill */
 .pill {
-  display: inline-flex; align-items: center; gap: 5px; font-size: .7rem; font-weight: 700;
-  padding: 3px 9px; border-radius: 999px; letter-spacing: .02em; white-space: nowrap;
+  display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 600;
+  padding: 5px 11px; border-radius: 999px; letter-spacing: .2px; white-space: nowrap;
 }
-.pill svg { width: 12px; height: 12px; }
-.pill.good { color: var(--st-good-ink); background: color-mix(in srgb, var(--st-good) 15%, transparent); }
-.pill.warn { color: var(--st-warn); background: color-mix(in srgb, var(--st-warn) 16%, transparent); }
-.pill.serious { color: var(--st-serious); background: color-mix(in srgb, var(--st-serious) 15%, transparent); }
-.pill.critical { color: var(--st-critical); background: color-mix(in srgb, var(--st-critical) 15%, transparent); }
-.pill.neutral { color: var(--muted); background: color-mix(in srgb, var(--muted) 14%, transparent); }
+.pill .dot { width: 7px; height: 7px; border-radius: 50%; }
+.pill.review { background: var(--purple-soft); color: var(--purple); }
+.pill.review .dot { background: var(--purple); }
+.pill.promoted { background: var(--green-soft); color: var(--green); }
+.pill.promoted .dot { background: var(--green); }
 
-/* ---------- Braid detail / threads ---------- */
-.detail-head { padding: 18px 20px; border-bottom: 1px solid var(--border-2); }
-.detail-head .id { font-size: .74rem; color: var(--subtle); font-weight: 600; letter-spacing: .05em; }
-.detail-head h2 { font-size: 1.25rem; margin: 4px 0 10px; }
-.detail-facts { display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: .8rem; color: var(--muted); }
-.detail-facts b { color: var(--text); font-weight: 600; }
-.lanes { padding: 14px; display: flex; flex-direction: column; gap: 12px; }
-.lane {
-  border: 1px solid var(--border); border-radius: var(--r-md); padding: 14px;
-  cursor: pointer; transition: border-color .12s, box-shadow .12s, background .12s;
-  background: var(--surface-2);
+/* ─────────── State machine ─────────── */
+.states {
+  background: var(--paper); border: 1px solid var(--rule); border-radius: 10px;
+  padding: 18px 22px; margin-bottom: 20px; display: flex; align-items: center; overflow-x: auto;
 }
-.lane:hover { border-color: var(--purple); }
-.lane.active { border-color: var(--purple); box-shadow: 0 0 0 1px var(--purple), var(--shadow); background: var(--surface); }
-.lane-top { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
-.lane-scope {
-  font-family: var(--mono); font-size: .74rem; color: var(--purple);
-  background: var(--code); padding: 2px 8px; border-radius: var(--r-sm);
+.state {
+  display: flex; align-items: center; gap: 10px; flex-shrink: 0;
 }
-.lane-title { font-weight: 600; font-size: .9rem; }
-.lane-title .tid { color: var(--subtle); font-weight: 600; font-size: .72rem; margin-right: 6px; }
-.lane-bottom { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-.contribs { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-.contrib-chip {
-  display: inline-flex; align-items: center; gap: 6px; font-size: .74rem; font-weight: 600;
-  border: 1px solid var(--border); border-radius: 999px; padding: 3px 9px 3px 3px; background: var(--surface);
+.state-node {
+  width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center;
+  border: 1.5px solid var(--rule); background: var(--paper); flex-shrink: 0;
 }
-.contrib-chip .kind { font-size: .6rem; text-transform: uppercase; letter-spacing: .06em; color: var(--subtle); font-weight: 700; }
+.state-node svg { width: 13px; height: 13px; color: var(--ink-faint); }
+.state.done .state-node { background: var(--green); border-color: var(--green); }
+.state.done .state-node svg { color: #fff; }
+.state.current .state-node { border-color: var(--purple); background: var(--purple-soft); box-shadow: 0 0 0 4px var(--purple-faint); }
+.state.current .state-node svg { color: var(--purple); }
+.state-name { font-size: 12px; font-weight: 500; color: var(--ink-faint); white-space: nowrap; }
+.state.done .state-name { color: var(--ink-soft); }
+.state.current .state-name { color: var(--purple); font-weight: 600; }
+.state-line { flex: 1 1 22px; min-width: 18px; height: 1.5px; background: var(--rule); margin: 0 4px; }
+.state-line.done { background: var(--green); }
 
-/* event-kind strip */
-.evstrip { display: flex; gap: 3px; margin-left: auto; }
-.evtick { width: 16px; height: 16px; border-radius: 5px; display: inline-grid; place-items: center; }
-.evtick svg { width: 11px; height: 11px; color: #fff; }
-:root[data-theme="dark"] .evtick svg { color: #150e13; }
-.f-intent { background: var(--fam-intent); }
-.f-action { background: var(--fam-action); }
-.f-context { background: var(--fam-context); }
-.f-judgment { background: var(--fam-judgment); }
-.f-alert { background: var(--st-critical); }
+/* ─────────── Stat row ─────────── */
+.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 20px; }
+.stat-card { background: var(--paper); border: 1px solid var(--rule); border-radius: 9px; padding: 16px 18px; }
+.stat-label { font-size: 11.5px; color: var(--ink-mid); margin-bottom: 7px; font-weight: 500; }
+.stat-num { font-size: 26px; font-weight: 600; color: var(--ink); letter-spacing: -0.6px; line-height: 1.05; }
+.stat-num .unit { font-size: 15px; font-weight: 500; color: var(--ink-mid); margin-left: 2px; }
+.stat-trend { margin-top: 7px; font-size: 11.5px; color: var(--ink-mid); display: flex; align-items: center; gap: 5px; }
+.stat-trend .g { color: var(--green); font-weight: 600; }
+.stat-dots { display: inline-flex; gap: 3px; margin-left: 2px; }
+.stat-dots i { width: 6px; height: 6px; border-radius: 50%; display: inline-block; }
 
-/* ---------- Right column ---------- */
-.stack { display: flex; flex-direction: column; gap: 18px; }
+/* ─────────── Panels ─────────── */
+.panel { background: var(--paper); border: 1px solid var(--rule); border-radius: 10px; overflow: hidden; margin-bottom: 20px; }
+.panel-head { display: flex; justify-content: space-between; align-items: center; padding: 15px 20px; border-bottom: 1px solid var(--rule); }
+.panel-head .title { font-size: 13.5px; font-weight: 600; color: var(--ink); letter-spacing: -.1px; display: flex; align-items: center; gap: 9px; }
+.panel-head .title .hint { font-weight: 400; color: var(--ink-mid); font-size: 12px; }
+.panel-head .meta { font-size: 12px; color: var(--ink-mid); }
+.panel-head .link { font-size: 12px; color: var(--purple); text-decoration: none; font-weight: 500; cursor: pointer; }
+.panel-head .link:hover { text-decoration: underline; }
+.panel-body { padding: 18px 20px; }
 
-/* timeline */
-.timeline { position: relative; padding: 6px 4px 6px 6px; }
-.tl-item { position: relative; display: flex; gap: 12px; padding: 8px 6px; border-radius: 8px; }
-.tl-item:hover { background: var(--surface-2); }
-.tl-rail { position: relative; display: flex; flex-direction: column; align-items: center; }
-.tl-node {
-  width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; z-index: 1; flex: none;
-}
-.tl-node svg { width: 14px; height: 14px; color: #fff; }
-:root[data-theme="dark"] .tl-node svg { color: #150e13; }
-.tl-line { position: absolute; top: 26px; bottom: -16px; width: 2px; background: var(--border); }
-.tl-item:last-child .tl-line { display: none; }
-.tl-body { flex: 1; min-width: 0; padding-bottom: 4px; }
-.tl-kind { font-weight: 600; font-size: .86rem; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.tl-detail { font-size: .8rem; color: var(--muted); margin-top: 2px; }
-.tl-meta { font-size: .7rem; color: var(--subtle); margin-top: 4px; display: flex; gap: 10px; flex-wrap: wrap; }
-.cap {
-  font-size: .62rem; text-transform: uppercase; letter-spacing: .05em; font-weight: 700;
-  color: var(--subtle); border: 1px solid var(--border); border-radius: 4px; padding: 1px 5px;
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; align-items: start; }
+.grid-2 > .panel { margin-bottom: 0; }
+.section-eyebrow {
+  font-size: 11px; letter-spacing: 1.4px; text-transform: uppercase; color: var(--ink-faint);
+  font-weight: 600; margin: 6px 2px 12px;
 }
 
-/* lineage */
-.lineage { padding: 14px 16px; }
-.lin-node {
-  display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--border);
-  border-radius: var(--r-md); background: var(--surface-2);
-}
-.lin-child { margin-left: 26px; margin-top: 10px; position: relative; }
-.lin-child::before {
-  content: ""; position: absolute; left: -14px; top: -10px; bottom: 50%; width: 14px;
-  border-left: 2px solid var(--border); border-bottom: 2px solid var(--border); border-bottom-left-radius: 8px;
-}
-.lin-name { font-weight: 600; font-size: .85rem; }
-.lin-job { font-size: .74rem; color: var(--muted); }
+/* ─────────── Git graph ─────────── */
+.graph-wrap { padding: 8px 12px 14px; overflow-x: auto; }
+.graph-wrap svg { display: block; }
+.graph-legend { display: flex; gap: 18px; flex-wrap: wrap; padding: 0 20px 16px; }
+.legend-item { display: flex; align-items: center; gap: 7px; font-size: 11.5px; color: var(--ink-soft); }
+.legend-item .lk { width: 11px; height: 11px; border-radius: 3px; }
+.legend-item .who { color: var(--ink-mid); }
+.legend-item .kind { font-size: 10px; text-transform: uppercase; letter-spacing: .5px; color: var(--ink-faint); font-weight: 600; }
 
-/* gate checklist */
-.gate { padding: 14px 16px; }
-.gate-item { display: flex; align-items: flex-start; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--border-2); }
-.gate-item:last-child { border-bottom: none; }
-.gate-ic { flex: none; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; margin-top: 1px; }
+/* ─────────── Terminal (git note discovery) ─────────── */
+.term { background: #14141F; border-radius: 10px; overflow: hidden; box-shadow: 0 3px 14px rgba(20,20,31,.10); }
+.term-bar { background: #1E1E2E; padding: 10px 14px; display: flex; align-items: center; gap: 7px; }
+.term-bar .l { width: 11px; height: 11px; border-radius: 50%; }
+.term-bar .l.r { background: #FF5F57; } .term-bar .l.y { background: #FEBC2E; } .term-bar .l.g { background: #28C840; }
+.term-bar .t { margin-left: 12px; font-size: 11px; color: #7A7790; letter-spacing: .3px; }
+.term-body {
+  padding: 18px 20px; font-family: var(--mono); font-size: 12px; line-height: 1.75;
+  color: #D8D5E8; white-space: pre-wrap; word-break: break-word;
+}
+.term-body .p { color: #7A77A0; } .term-body .c { color: #F0EEF8; }
+.term-body .dim { color: #6E6B86; } .term-body .g { color: #8FC79E; }
+.term-body .pu { color: #B5ACE8; } .term-body .am { color: #E0B574; } .term-body .te { color: #6FC3BC; }
+.term-body .k { color: #9C97B8; }
+
+/* intent card */
+.intent-card { padding: 20px; display: flex; flex-direction: column; gap: 16px; height: 100%; }
+.intent-recovered {
+  font-size: 10.5px; letter-spacing: 1.2px; text-transform: uppercase; color: var(--teal); font-weight: 600;
+  display: flex; align-items: center; gap: 7px;
+}
+.intent-recovered .pulse { width: 6px; height: 6px; border-radius: 50%; background: var(--teal); }
+.intent-quote { font-size: 15px; line-height: 1.6; color: var(--ink); }
+.intent-quote strong { color: var(--purple); font-weight: 600; }
+.intent-facts { display: flex; flex-direction: column; gap: 9px; padding: 14px 0; border-top: 1px solid var(--rule-soft); border-bottom: 1px solid var(--rule-soft); }
+.ifact { display: flex; gap: 12px; font-size: 12.5px; align-items: baseline; }
+.ifact .k { flex: 0 0 62px; color: var(--ink-faint); font-size: 11px; text-transform: uppercase; letter-spacing: .5px; font-weight: 600; }
+.ifact .v { flex: 1; color: var(--ink); }
+.ifact .v.mono { font-family: var(--mono); font-size: 11.5px; color: var(--teal); }
+.ifact .v .pr { color: var(--purple); font-weight: 600; }
+.intent-actions { display: flex; gap: 9px; margin-top: auto; }
+
+/* ─────────── Architecture asset ─────────── */
+.asset-wrap { padding: 10px 16px 18px; }
+.asset-wrap svg { width: 100%; height: auto; display: block; }
+.asset-note { padding: 0 20px 16px; font-size: 12px; color: var(--ink-mid); line-height: 1.6; }
+.asset-note code { font-family: var(--mono); font-size: 11px; color: var(--teal); background: var(--teal-soft); padding: 1px 5px; border-radius: 3px; }
+
+/* ─────────── Threads / contributors ─────────── */
+.thread-row {
+  display: grid; grid-template-columns: 26px 1fr auto; gap: 13px; align-items: start;
+  padding: 13px 20px; border-bottom: 1px solid var(--rule-soft);
+}
+.thread-row:last-child { border-bottom: none; }
+.thread-row:hover { background: var(--paper-soft); }
+.t-avatar { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-weight: 700; font-size: 10px; }
+.t-mid .t-who { font-size: 13.5px; font-weight: 500; color: var(--ink); }
+.t-mid .t-who .kindtag { font-size: 9.5px; text-transform: uppercase; letter-spacing: .5px; color: var(--ink-faint); font-weight: 600; margin-left: 7px; }
+.t-mid .t-role { font-size: 12px; color: var(--ink-mid); margin-top: 1px; }
+.t-mid .t-scope { font-family: var(--mono); font-size: 11px; color: var(--teal); margin-top: 4px; }
+.t-state { display: flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 500; white-space: nowrap; }
+.t-state .d { width: 7px; height: 7px; border-radius: 50%; }
+.t-state.done .d { background: var(--green); } .t-state.done { color: var(--green); }
+.t-state.review .d { background: var(--purple); } .t-state.review { color: var(--purple); }
+
+/* ─────────── Gate ─────────── */
+.gate-body { padding: 6px 0 0; }
+.gate-item { display: flex; gap: 12px; padding: 12px 20px; border-bottom: 1px solid var(--rule-soft); align-items: flex-start; }
+.gate-ic { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; flex-shrink: 0; margin-top: 1px; background: var(--green); }
 .gate-ic svg { width: 12px; height: 12px; color: #fff; }
-:root[data-theme="dark"] .gate-ic svg { color: #150e13; }
-.gate-ic.ok { background: var(--st-good); }
-.gate-ic.block { background: var(--st-warn); }
-.gate-txt .g-title { font-weight: 600; font-size: .84rem; }
-.gate-txt .g-sub { font-size: .75rem; color: var(--muted); }
+.gate-txt .g-title { font-size: 13px; font-weight: 500; color: var(--ink); }
+.gate-txt .g-sub { font-size: 12px; color: var(--ink-mid); margin-top: 1px; }
+.decision-bar { display: flex; justify-content: space-between; align-items: center; gap: 20px; padding: 20px; border-top: 1px solid var(--rule); background: var(--paper-soft); }
+.decision-text .label { font-size: 10.5px; letter-spacing: 1.2px; text-transform: uppercase; color: var(--ink-faint); font-weight: 600; margin-bottom: 3px; }
+.decision-text p { font-size: 13.5px; color: var(--ink); margin: 0; }
+.decision-actions { display: flex; gap: 9px; flex-shrink: 0; }
 
-/* review subjects */
-.subj { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--border-2); font-size: .82rem; }
-.subj:last-child { border-bottom: none; }
-.subj .k {
-  font-size: .62rem; text-transform: uppercase; letter-spacing: .06em; font-weight: 700; color: var(--purple);
-  background: var(--code); padding: 2px 7px; border-radius: 4px; flex: none;
+.verify { display: flex; gap: 20px; flex-wrap: wrap; padding: 13px 20px; background: var(--purple-faint); font-size: 12px; color: var(--ink-soft); border-top: 1px solid var(--rule-soft); }
+.verify .item { display: flex; align-items: center; gap: 6px; }
+.verify .item svg { width: 13px; height: 13px; color: var(--green); }
+
+/* promoted banner */
+.promoted-banner {
+  display: none; align-items: center; gap: 12px; padding: 16px 20px; margin-bottom: 20px;
+  background: var(--green-soft); border: 1px solid #CDE4D3; border-radius: 10px; color: var(--ink);
 }
+.promoted-banner.show { display: flex; }
+.promoted-banner .pb-ic { width: 30px; height: 30px; border-radius: 8px; background: var(--green); display: grid; place-items: center; flex-shrink: 0; }
+.promoted-banner .pb-ic svg { width: 16px; height: 16px; color: #fff; }
+.promoted-banner .pb-t { font-size: 13.5px; font-weight: 600; }
+.promoted-banner .pb-s { font-size: 12.5px; color: var(--ink-soft); }
+.promoted-banner .pb-s code { font-family: var(--mono); font-size: 11.5px; color: var(--green); }
 
-/* ---------- Distribution + legend ---------- */
-.dist-panel { margin-top: 18px; }
-.dist { display: grid; grid-template-columns: 130px 1fr 46px; align-items: center; gap: 10px 12px; padding: 6px 4px; }
-.dist .dlabel { display: flex; align-items: center; gap: 8px; font-size: .82rem; font-weight: 600; }
-.dist .swatch { width: 12px; height: 12px; border-radius: 4px; flex: none; }
-.dist .track { height: 12px; background: var(--border-2); border-radius: 999px; overflow: hidden; }
-.dist .fill { height: 100%; border-radius: 999px; }
-.dist .dval { font-size: .8rem; color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
-.toggle-view {
-  font-size: .74rem; font-weight: 600; color: var(--purple); background: none; border: 1px solid var(--border);
-  border-radius: 6px; padding: 4px 10px; cursor: pointer;
-}
-.toggle-view:hover { background: var(--surface-2); }
-table.evtable { width: 100%; border-collapse: collapse; font-size: .82rem; }
-table.evtable th, table.evtable td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--border-2); }
-table.evtable th { color: var(--muted); font-weight: 600; font-size: .74rem; text-transform: uppercase; letter-spacing: .04em; }
-table.evtable td.n { text-align: right; font-variant-numeric: tabular-nums; }
-.hidden { display: none !important; }
+.footnote { margin-top: 26px; font-size: 12px; color: var(--ink-faint); line-height: 1.7; }
+.footnote code { font-family: var(--mono); font-size: 11px; color: var(--ink-mid); }
 
-.footnote { margin-top: 28px; font-size: .78rem; color: var(--subtle); text-align: center; }
-.footnote a { color: var(--purple); }
-
-/* ---------- Responsive ---------- */
-@media (max-width: 1080px) {
-  .cols { grid-template-columns: 1fr; }
-  .kpis { grid-template-columns: repeat(3, 1fr); }
-}
-@media (max-width: 640px) {
-  .kpis { grid-template-columns: repeat(2, 1fr); }
-  .wrap { padding: 16px; }
-  .app-header { padding: 12px 16px; }
+@media (max-width: 940px) {
+  .app { grid-template-columns: 60px 1fr; }
+  .side-brand span:last-child, .side-label, .side-link span:not(.count):not(.ico), .side-foot-name, .side-foot-team { display: none; }
+  .side-brand { justify-content: center; padding: 4px 0 22px; }
+  .side-link { justify-content: center; padding: 9px 0; } .side-link .count { display: none; }
+  .side-foot { justify-content: center; }
+  .main { padding: 22px 18px 60px; }
+  .stats { grid-template-columns: 1fr 1fr; }
+  .grid-2 { grid-template-columns: 1fr; }
 }
 </style>
 </head>
 <body>
-<header class="app-header">
-  <div class="brand">
-    <svg class="brand-mark" viewBox="0 0 48 48" fill="none" aria-hidden="true">
-      <path d="M12 8c8 0 8 16 16 16M12 24c8 0 8 16 16 16M36 8c-8 0-8 16-16 16M36 24c-8 0-8 16-16 16"
-        stroke="currentColor" stroke-width="3.4" stroke-linecap="round" style="color:var(--purple)"/>
-      <circle cx="12" cy="8" r="3.4" fill="var(--purple)"/>
-      <circle cx="36" cy="8" r="3.4" fill="var(--fam-action)"/>
-      <circle cx="12" cy="40" r="3.4" fill="var(--fam-action)"/>
-      <circle cx="36" cy="40" r="3.4" fill="var(--purple)"/>
-    </svg>
-    <div>
-      <div class="brand-name">Braid<span>Console</span></div>
+<div class="app">
+
+  <!-- ─────────── Sidebar ─────────── -->
+  <aside class="side">
+    <div class="side-brand">
+      <span class="side-brand-mark">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round">
+          <path d="M8 4c6 0 6 16 12 16M8 20c6 0 6-16 12-16"/>
+        </svg>
+      </span>
+      <span>BraidLabs</span>
     </div>
-    <span class="brand-tag">Prototype</span>
-  </div>
-  <div class="header-spacer"></div>
-  <div class="gate-pill"><span class="gate-dot"></span> 1 braid awaiting promotion</div>
-  <button class="icon-btn" id="themeBtn" title="Toggle theme" aria-label="Toggle color theme">
-    <svg id="themeIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></svg>
-  </button>
-</header>
 
-<main class="wrap">
-  <div class="page-head">
-    <h1>Coordination overview</h1>
-    <p>Every unit of work is a <b>braid</b>. Inside it, humans and agents work in
-       parallel <b>threads</b>, each emitting signed <b>WorkEvents</b> that end in a
-       terminal <b>decision</b>. Reviews vouch for the result before it promotes.</p>
-  </div>
+    <div class="side-section">
+      <div class="side-label">workspace</div>
+      <a class="side-link"><svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="1.5" y="2" width="13" height="12" rx="1.5"/><line x1="1.5" y1="6" x2="14.5" y2="6"/><line x1="5" y1="9.5" x2="9" y2="9.5"/></svg><span>Overview</span></a>
+      <a class="side-link active"><svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="4" cy="4" r="2"/><circle cx="4" cy="12" r="2"/><circle cx="12" cy="8" r="2"/><path d="M4 6v4M6 4h3.5a2.5 2.5 0 0 1 2.5 2.5M6 12h3.5a2.5 2.5 0 0 0 2.5-2.5"/></svg><span>Braids</span><span class="count">3</span></a>
+      <a class="side-link"><svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2.5 4l5 5 5-5"/><path d="M2.5 4v8h10V4"/></svg><span>Waiting on you</span><span class="count">1</span></a>
+      <a class="side-link"><svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2" y="3" width="12" height="10" rx="1.5"/><line x1="2" y1="7" x2="14" y2="7"/></svg><span>Archive</span><span class="count">47</span></a>
+    </div>
 
-  <!-- KPI ROW -->
-  <section class="kpis" id="kpis"></section>
+    <div class="side-section">
+      <div class="side-label">this braid</div>
+      <a class="side-link"><svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="4" cy="4" r="2"/><circle cx="4" cy="12" r="2"/><circle cx="12" cy="8" r="2"/><path d="M4 6v4M6 4h3.5a2.5 2.5 0 0 1 2.5 2.5M6 12h3.5a2.5 2.5 0 0 0 2.5-2.5"/></svg><span>Graph</span></a>
+      <a class="side-link"><svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 3h12v8H6l-3 3z"/></svg><span>Intent &amp; review</span></a>
+      <a class="side-link"><svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><polyline points="2,12 6,7 9,10 14,4"/></svg><span>Insights</span></a>
+    </div>
 
-  <!-- MAIN GRID -->
-  <div class="cols">
-    <!-- Braid list -->
-    <section class="panel" aria-label="Braids">
-      <div class="panel-head">
-        <h3>Braids</h3>
-        <span class="count" id="braidCount"></span>
+    <div class="side-section">
+      <div class="side-label">team</div>
+      <a class="side-link"><svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="8" cy="6" r="2.5"/><path d="M3 14c0-2.5 2.2-4.5 5-4.5s5 2 5 4.5"/></svg><span>Contributors</span></a>
+      <a class="side-link"><svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="8" cy="8" r="6"/><line x1="8" y1="5" x2="8" y2="8"/><circle cx="8" cy="11" r=".5" fill="currentColor"/></svg><span>Conventions</span></a>
+    </div>
+
+    <div class="side-foot">
+      <div class="side-avatar">BO</div>
+      <div>
+        <div class="side-foot-name">bob</div>
+        <div class="side-foot-team">your-team · remote</div>
       </div>
-      <div class="panel-body" id="braidList"></div>
-    </section>
+    </div>
+  </aside>
 
-    <!-- Braid detail -->
-    <section class="panel" aria-label="Braid detail">
-      <div class="detail-head" id="detailHead"></div>
-      <div class="lanes" id="lanes"></div>
-    </section>
+  <!-- ─────────── Main ─────────── -->
+  <main class="main">
 
-    <!-- Right column -->
-    <div class="stack">
-      <section class="panel" aria-label="Thread event timeline">
-        <div class="panel-head">
-          <h3>Thread timeline</h3>
-          <span class="count" id="tlCount"></span>
+    <!-- Topbar -->
+    <div class="topbar">
+      <div class="topbar-left">
+        <div class="eyebrow">braid<span class="braidid">demo-a7f3</span></div>
+        <h1>Add rate limiting to the API gateway</h1>
+        <div class="sub">
+          <span>opened by <strong>alice</strong></span><span class="sep">·</span>
+          <span>2 humans · 2 agents</span><span class="sep">·</span>
+          <span>4 threads</span><span class="sep">·</span>
+          <span>issue #287</span>
         </div>
-        <div class="timeline" id="timeline"></div>
-      </section>
-
-      <section class="panel" aria-label="Contributor lineage">
-        <div class="panel-head"><h3>Contributor lineage</h3></div>
-        <div class="lineage" id="lineage"></div>
-      </section>
-
-      <section class="panel" aria-label="Promote gate">
-        <div class="panel-head"><h3>Promote gate</h3><span class="count" id="gateState"></span></div>
-        <div class="gate" id="gate"></div>
-      </section>
-
-      <section class="panel" aria-label="Review">
-        <div class="panel-head"><h3>Reviews</h3></div>
-        <div class="gate" id="reviews"></div>
-      </section>
+      </div>
+      <div class="topbar-right">
+        <span class="pill review" id="statePill"><span class="dot"></span>in review</span>
+        <button class="btn" id="copyNoteBtn">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="5" y="5" width="9" height="9" rx="1.5"/><path d="M11 5V3.5A1.5 1.5 0 0 0 9.5 2h-6A1.5 1.5 0 0 0 2 3.5v6A1.5 1.5 0 0 0 3.5 11H5"/></svg>
+          <span id="copyNoteLabel">Copy git note</span>
+        </button>
+        <button class="btn btn-primary" id="promoteBtn">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 8.5l3.5 3.5L13 4.5"/></svg>
+          Approve &amp; promote
+        </button>
+      </div>
     </div>
-  </div>
 
-  <!-- Event distribution -->
-  <section class="panel dist-panel" aria-label="Event kind distribution">
-    <div class="panel-head">
-      <h3>Events by payload kind</h3>
-      <span class="count" id="distTotal"></span>
-      <button class="toggle-view" id="distToggle" style="margin-left:10px">Table view</button>
+    <!-- Promoted banner (hidden until promote) -->
+    <div class="promoted-banner" id="promotedBanner">
+      <div class="pb-ic"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 8.5l3.5 3.5L13 4.5"/></svg></div>
+      <div>
+        <div class="pb-t">Promoted to main — one signed commit, four contributors.</div>
+        <div class="pb-s">Octopus merge <code>a9f2c3d</code> · signed note written to <code>refs/notes/braid</code> · 4 PRs closed.</div>
+      </div>
     </div>
-    <div class="panel-body">
-      <div id="distChart"></div>
-      <div id="distTable" class="hidden"></div>
-    </div>
-  </section>
 
-  <p class="footnote">
-    Prototype UI derived from the Braid protocol docs. Source of truth:
-    <a href="https://github.com/braidkit/Prototype/blob/main/api/proto/braid/work/v1/work.proto">work.proto</a>.
-    All data shown is illustrative.
-  </p>
-</main>
+    <!-- State machine -->
+    <div class="section-eyebrow">braid lifecycle · state machine</div>
+    <div class="states" id="states"></div>
+
+    <!-- Stats -->
+    <div class="stats">
+      <div class="stat-card">
+        <div class="stat-label">Threads</div>
+        <div class="stat-num">4</div>
+        <div class="stat-trend" id="threadsTrend"><span class="stat-dots"><i style="background:var(--green)"></i><i style="background:var(--green)"></i><i style="background:var(--green)"></i><i style="background:var(--purple)"></i></span> 3 done · 1 in review</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Contributors</div>
+        <div class="stat-num">4</div>
+        <div class="stat-trend">2 human <span class="sep" style="color:var(--ink-faint)">·</span> 2 agent</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Reading time to review</div>
+        <div class="stat-num">2.4<span class="unit">min</span></div>
+        <div class="stat-trend"><span class="g">↓ 38s</span> vs diff review</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Promote gate</div>
+        <div class="stat-num">4<span class="unit">/4</span></div>
+        <div class="stat-trend"><span class="g">ready</span> · all checks pass</div>
+      </div>
+    </div>
+
+    <!-- Git graph -->
+    <div class="panel">
+      <div class="panel-head">
+        <div class="title">Braid graph <span class="hint">· four threads → one octopus merge on <span style="font-family:var(--mono);font-size:11px">main</span></span></div>
+        <span class="meta">git-native · nodes are commits</span>
+      </div>
+      <div class="graph-wrap"><svg id="graph" viewBox="0 0 940 360" role="img" aria-label="Git branch graph of the braid"></svg></div>
+      <div class="graph-legend" id="graphLegend"></div>
+    </div>
+
+    <!-- Intent discovery: terminal + recovered intent -->
+    <div class="section-eyebrow">how bob (remote) picks up alice's work — through git, not a meeting</div>
+    <div class="grid-2" style="margin-bottom:20px">
+      <div class="panel" style="margin-bottom:0">
+        <div class="panel-head"><div class="title">Discover the intent from the commit's git note</div></div>
+        <div class="panel-body" style="padding:16px">
+          <div class="term">
+            <div class="term-bar"><span class="l r"></span><span class="l y"></span><span class="l g"></span><span class="t">bob@laptop — zsh</span></div>
+            <div class="term-body"><span class="p">$</span> <span class="c">git fetch origin 'refs/notes/*:refs/notes/*'</span>
+<span class="dim">   * [new ref]   refs/notes/braid -&gt; refs/notes/braid</span>
+
+<span class="p">$</span> <span class="c">git log --show-notes=braid -1 4f8e2a1</span>
+<span class="am">commit 4f8e2a1c9</span> <span class="dim">(braid/threads/demo-a7f3/interface)</span>
+<span class="k">Author:</span> Alice &lt;alice@team.dev&gt;
+
+    interface: cap gateway at 100 req/min per key
+
+<span class="pu">Notes (braid):</span>
+    <span class="k">braid:</span>   demo-a7f3 · "Add rate limiting to the API gateway"
+    <span class="k">intent:</span>  protect upstream from bursty clients — 100 req/min
+             per API key, token-bucket, <span class="am">fail-open</span> if Redis is down
+    <span class="k">thread:</span>  interface · scope <span class="te">api/gateway/limiter.go</span>
+    <span class="k">agents:</span>  claude-code <span class="dim">(impl)</span> · codex <span class="dim">(tests)</span>
+    <span class="k">pr:</span>      <span class="pu">#142</span> → github.com/your-team/repo/pull/142
+    <span class="k">asset:</span>   <span class="te">refs/braid/assets/demo-a7f3/flow.svg</span>
+    <span class="k">signed:</span>  ed25519 <span class="g">✓ alice</span>  verified</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel" style="margin-bottom:0; display:flex; flex-direction:column">
+        <div class="panel-head"><div class="title">Recovered intent</div><span class="meta">no context transfer needed</span></div>
+        <div class="intent-card">
+          <div class="intent-recovered"><span class="pulse"></span>recovered from refs/notes/braid</div>
+          <div class="intent-quote">Alice is capping the gateway at <strong>100 req/min per API key</strong> with a token-bucket limiter that <strong>fails open</strong> when Redis is down — driven by Claude on the implementation and Codex on tests.</div>
+          <div class="intent-facts">
+            <div class="ifact"><span class="k">braid</span><span class="v mono">demo-a7f3</span></div>
+            <div class="ifact"><span class="k">leads to</span><span class="v"><span class="pr">PR #142</span> · interface thread · +89 / −0</span></div>
+            <div class="ifact"><span class="k">asset</span><span class="v mono">flow.svg — code-flow diagram ↓</span></div>
+            <div class="ifact"><span class="k">chain</span><span class="v">#142 interface · #143 impl · #144 config · #145 tests</span></div>
+          </div>
+          <div class="intent-actions">
+            <button class="btn btn-primary"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M6 3H3.5A1.5 1.5 0 0 0 2 4.5v8A1.5 1.5 0 0 0 3.5 14h8a1.5 1.5 0 0 0 1.5-1.5V10"/><path d="M9 2h5v5M14 2L7 9"/></svg>Open PR #142</button>
+            <button class="btn">Open braid graph</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Architecture asset + threads -->
+    <div class="grid-2">
+      <div class="panel" style="margin-bottom:0">
+        <div class="panel-head"><div class="title">Code-flow asset <span class="hint">· travels in the note</span></div><span class="meta">flow.svg</span></div>
+        <div class="asset-wrap"><svg id="flow" viewBox="0 0 460 250" role="img" aria-label="Request flow through the rate limiter"></svg></div>
+        <div class="asset-note">The architecture asset is content-addressed and referenced by the note (<code>refs/braid/assets/demo-a7f3/flow.svg</code>), so Bob sees <em>how the change flows</em> — request → gateway → token bucket → allow / 429 — without reading a line of the diff.</div>
+      </div>
+
+      <div class="panel" style="margin-bottom:0">
+        <div class="panel-head"><div class="title">Threads &amp; contributors</div><span class="link">open review →</span></div>
+        <div id="threads"></div>
+      </div>
+    </div>
+
+    <!-- Promote gate -->
+    <div class="section-eyebrow" style="margin-top:24px">the gate · approve and promote</div>
+    <div class="panel" id="gatePanel">
+      <div class="panel-head"><div class="title">Promote gate</div><span class="meta" id="gateMeta">4 / 4 checks · ready</span></div>
+      <div class="gate-body" id="gateBody"></div>
+      <div class="verify">
+        <div class="item"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 8.5l3.5 3.5L13 4.5"/></svg>4 signatures valid</div>
+        <div class="item"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 8.5l3.5 3.5L13 4.5"/></svg>scopes verified disjoint</div>
+        <div class="item"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 8.5l3.5 3.5L13 4.5"/></svg>transcripts intact</div>
+        <div class="item"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 8.5l3.5 3.5L13 4.5"/></svg>single-writer lock held</div>
+      </div>
+      <div class="decision-bar">
+        <div class="decision-text">
+          <div class="label">Bob's call</div>
+          <p id="decisionMsg">Intent recovered, asset reviewed, gate green. Two minutes of reading — ready to vouch.</p>
+        </div>
+        <div class="decision-actions">
+          <button class="btn">Request changes</button>
+          <button class="btn btn-primary" id="promoteBtn2">
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 8.5l3.5 3.5L13 4.5"/></svg>
+            Approve &amp; promote
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <p class="footnote">
+      Prototype console for the Braid protocol. The graph nodes are real git objects; intent lives in
+      <code>refs/notes/braid</code> and survives without any BraidLabs service. Illustrative data.
+    </p>
+
+  </main>
+</div>
 
 <script>
-/* ------------------------------------------------------------------ *
- * Icons (inline SVG paths). Stroke icons for chrome; family/kind      *
- * glyphs are filled where they sit on colored nodes.                  *
- * ------------------------------------------------------------------ */
-const P = {
-  tooluse:  '<path d="M14.7 6.3a4 4 0 0 0-5.4 5.3L3 18v3h3l6.4-6.3a4 4 0 0 0 5.3-5.4l-2.5 2.5-2.1-.4-.4-2.1z" stroke-width="2"/>',
-  reasoning:'<path d="M12 3a6 6 0 0 0-4 10.5V17h8v-3.5A6 6 0 0 0 12 3zM9 20h6M10 22h4" stroke-width="2"/>',
-  prompt:   '<path d="M4 5h16v11H8l-4 4z" stroke-width="2"/>',
-  intent:   '<path d="M5 3v18M5 4h11l-2 3 2 3H5" stroke-width="2"/>',
-  attempt:  '<path d="M7 5l11 7-11 7z" stroke-width="2"/>',
-  commit:   '<circle cx="12" cy="12" r="3.4" stroke-width="2"/><path d="M12 3v5.6M12 15.4V21" stroke-width="2"/>',
-  review:   '<path d="M12 3l2.5 5 5.5.8-4 3.9.9 5.5L12 15.5 7.1 18l.9-5.5-4-3.9L9.5 8z" stroke-width="1.8"/>',
-  decision: '<path d="M4 12l5 5L20 6" stroke-width="2.4"/>',
-  agentstart:'<path d="M12 3v8M6.5 7a8 8 0 1 0 11 0" stroke-width="2"/>',
-  agentend: '<rect x="6" y="6" width="12" height="12" rx="2" stroke-width="2"/>',
-  context:  '<path d="M12 3l9 5-9 5-9-5 9-5zM3 13l9 5 9-5M3 17l9 5 9-5" stroke-width="1.8"/>',
-  scope:    '<path d="M12 3l10 18H2L12 3zM12 9v5M12 17.5v.5" stroke-width="2"/>',
-  human:    '<circle cx="12" cy="8" r="3.4" stroke-width="2"/><path d="M5 20a7 7 0 0 1 14 0" stroke-width="2"/>',
-  agent:    '<rect x="4" y="7" width="16" height="12" rx="3" stroke-width="2"/><path d="M12 3v4M8.5 12v2M15.5 12v2" stroke-width="2"/>',
-  branch:   '<circle cx="6" cy="6" r="2.5" stroke-width="2"/><circle cx="6" cy="18" r="2.5" stroke-width="2"/><circle cx="18" cy="8" r="2.5" stroke-width="2"/><path d="M6 8.5v7M6 12h6a3 3 0 0 0 3-3v-.5" stroke-width="2"/>',
-  clock:    '<circle cx="12" cy="12" r="8.5" stroke-width="2"/><path d="M12 7.5V12l3 2" stroke-width="2"/>',
-  check:    '<path d="M5 12l5 5L20 6" stroke-width="2.6"/>',
-  alert:    '<path d="M12 8v5M12 16v.5" stroke-width="2.4"/><circle cx="12" cy="12" r="9" stroke-width="2"/>',
-  sun:      '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4 12H2M22 12h-2M5 5l1.5 1.5M17.5 17.5L19 19M19 5l-1.5 1.5M6.5 17.5L5 19"/>',
-  moon:     '<path d="M21 12.8A8.5 8.5 0 1 1 11.2 3 6.5 6.5 0 0 0 21 12.8z"/>'
-};
-function svg(path, cls) {
-  return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"'
-    + (cls ? ' class="'+cls+'"' : '') + '>' + path + '</svg>';
-}
-function fsvg(path) { // filled family/kind glyph on colored node -> use stroke=current, no fill
-  return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">' + path + '</svg>';
-}
-
-/* Event-kind -> family + icon (families keep a small validated palette;
-   per-kind identity comes from the icon, never color alone). */
-const KIND = {
-  Prompt:            { fam: 'intent',   ic: P.prompt },
-  IntentDeclaration: { fam: 'intent',   ic: P.intent },
-  Reasoning:         { fam: 'intent',   ic: P.reasoning },
-  ToolUse:           { fam: 'action',   ic: P.tooluse },
-  AttemptBoundary:   { fam: 'action',   ic: P.attempt },
-  Commit:            { fam: 'action',   ic: P.commit },
-  ContextSnapshot:   { fam: 'context',  ic: P.context },
-  AgentStart:        { fam: 'context',  ic: P.agentstart },
-  AgentEnd:          { fam: 'context',  ic: P.agentend },
-  Review:            { fam: 'judgment', ic: P.review },
-  Decision:          { fam: 'judgment', ic: P.decision },
-  ScopeViolation:    { fam: 'alert',    ic: P.scope }
-};
-const FAMILY = {
-  intent:   { label: 'Intent',   color: 'var(--fam-intent)' },
-  action:   { label: 'Action',   color: 'var(--fam-action)' },
-  context:  { label: 'Context',  color: 'var(--fam-context)' },
-  judgment: { label: 'Judgment', color: 'var(--fam-judgment)' },
-  alert:    { label: 'Alert',    color: 'var(--st-critical)' }
-};
-
-/* ------------------------------------------------------------------ *
- * Domain data — braids, threads, contributors, events.                *
- * Modeled on the docs: entity-relations, work-event, event-stories.   *
- * ------------------------------------------------------------------ */
-const C = {
-  alice:  { id: 'ct_alice',  kind: 'human', handle: '@alice',      short: 'AL' },
-  bob:    { id: 'ct_bob',    kind: 'human', handle: '@bob',        short: 'BO' },
-  codex:  { id: 'ct_7f2a',   kind: 'agent', handle: 'codex-7f2a',  short: 'CX', job: 'implement gateway middleware', version: 'gpt-5-codex' },
-  child:  { id: 'ct_2a9c',   kind: 'agent', handle: 'codex-2a9c',  short: 'cx', job: 'evaluate token-bucket library', version: 'gpt-5-codex', parent: 'ct_7f2a' },
-  claude: { id: 'ct_9d1b',   kind: 'agent', handle: 'claude-9d1b', short: 'CL', job: 'update protocol docs', version: 'claude-opus' }
-};
-
-function ev(kind, contributor, detail, ts, cap, extra) {
-  return Object.assign({ kind, contributor, detail, ts, cap: cap || 'native' }, extra || {});
-}
-
-const BRAIDS = [
-  {
-    id: 'BRD-482', title: 'Add rate limiting to the API gateway', status: 'promoting',
-    issue: 'gh#482', opened: '2h ago',
-    threads: [
-      {
-        id: 'th_a1', scope: 'gateway/config', title: 'Human lane — config wiring',
-        contribs: [C.alice], verdict: 'PASS',
-        events: [
-          ev('Commit', C.alice, 'de41c02 — wire limiter config into gateway bootstrap', 'human_entry', 'wrapper'),
-          ev('Decision', C.alice, 'PASS — config verified against staging', 'human_entry', 'human_entry', { verdict: 'PASS' })
-        ]
-      },
-      {
-        id: 'th_b2', scope: 'gateway/middleware', title: 'Agent lane — limiter implementation',
-        contribs: [C.codex, C.child], verdict: 'PASS',
-        events: [
-          ev('AgentStart', C.codex, 'gpt-5-codex · loaded AGENTS.md, gateway/CLAUDE.md', 'native', 'native'),
-          ev('Prompt', C.codex, '"Add a 100 req/min per-key token-bucket limiter to gateway middleware."', 'human_entry', 'human_entry'),
-          ev('IntentDeclaration', C.codex, 'Implement sliding-window limiter in middleware/ratelimit.go', 'native', 'native'),
-          ev('ContextSnapshot', C.codex, '4 files observed — ratelimit.go, router.go, config.go, redis.go', 'extraction', 'extraction'),
-          ev('AttemptBoundary', C.codex, 'STARTED — token bucket backed by Redis', 'native', 'native'),
-          ev('AttemptBoundary', C.codex, 'DELEGATED → codex-2a9c (evaluate token-bucket library)', 'native', 'native', { delegate: true }),
-          ev('AgentEnd', C.child, 'sub-agent completed — recommended golang.org/x/time/rate', 'native', 'native'),
-          ev('ToolUse', C.codex, 'apply_patch middleware/ratelimit.go (+128 −4) · ok', 'native', 'native'),
-          ev('Commit', C.codex, 'a7c19d4 — add per-key token bucket limiter', 'native', 'wrapper'),
-          ev('AgentEnd', C.codex, 'completed · 48.2k tokens · $0.31', 'native', 'native'),
-          ev('Decision', C.codex, 'PASS — sub-agent work kept; limiter passes unit + load tests', 'native', 'native', { verdict: 'PASS' })
-        ]
-      },
-      {
-        id: 'th_c3', scope: 'docs', title: 'Agent lane — docs update',
-        contribs: [C.claude], verdict: 'NEEDS_HUMAN',
-        events: [
-          ev('AgentStart', C.claude, 'claude-opus · loaded docs/CLAUDE.md', 'native', 'native'),
-          ev('ContextSnapshot', C.claude, '2 files observed — work-event.md, overview.md', 'extraction', 'extraction'),
-          ev('ScopeViolation', C.claude, 'read gateway/middleware/ratelimit.go — outside declared scope "docs"', 'native', 'native'),
-          ev('ToolUse', C.claude, 'apply_patch docs/protocol/work-event.md (+9 −1) · ok', 'native', 'native'),
-          ev('Decision', C.claude, 'NEEDS_HUMAN — out-of-scope read needs a human to confirm', 'native', 'native', { verdict: 'NEEDS_HUMAN' })
-        ]
-      }
-    ],
-    reviews: []
-  },
-  {
-    id: 'BRD-479', title: 'Migrate auth service to Ed25519 signing', status: 'in_review',
-    issue: 'gh#479', opened: '6h ago',
-    threads: [
-      { id: 'th_d1', scope: 'auth/signing', title: 'Agent lane — key rotation', contribs: [C.codex], verdict: 'PASS',
-        events: [
-          ev('AgentStart', C.codex, 'gpt-5-codex session started', 'native', 'native'),
-          ev('IntentDeclaration', C.codex, 'Replace RSA signer with Ed25519 across auth/signing', 'native', 'native'),
-          ev('ToolUse', C.codex, 'apply_patch auth/signing/signer.go · ok', 'native', 'native'),
-          ev('Commit', C.codex, 'b93f7e1 — swap to Ed25519 signer', 'native', 'wrapper'),
-          ev('Decision', C.codex, 'PASS — all signature round-trips green', 'native', 'native', { verdict: 'PASS' })
-        ] },
-      { id: 'th_d2', scope: 'auth/verify', title: 'Human lane — verifier review', contribs: [C.alice], verdict: 'PASS',
-        events: [
-          ev('Commit', C.alice, 'c01a8f5 — update verifier to accept Ed25519', 'human_entry', 'wrapper'),
-          ev('Decision', C.alice, 'PASS', 'human_entry', 'human_entry', { verdict: 'PASS' })
-        ] }
-    ],
-    reviews: [
-      { subject: 'BRAID', target: 'BRD-479', by: C.bob, verdict: 'approved' }
-    ]
-  },
-  {
-    id: 'BRD-501', title: 'Fix flaky checkout integration tests', status: 'promoted',
-    issue: 'gh#501', opened: '1d ago',
-    threads: [
-      { id: 'th_e1', scope: 'checkout/tests', title: 'Agent lane — deflake', contribs: [C.codex], verdict: 'PASS',
-        events: [
-          ev('Prompt', C.codex, '"Fix the flaky checkout webhook test."', 'human_entry', 'human_entry'),
-          ev('Reasoning', C.codex, 'Race on webhook fixture teardown; add deterministic clock', 'extraction', 'extraction'),
-          ev('ToolUse', C.codex, 'apply_patch checkout/tests/webhook_test.go · ok', 'native', 'native'),
-          ev('Commit', C.codex, 'ee20b41 — deterministic clock in webhook test', 'native', 'wrapper'),
-          ev('Decision', C.codex, 'PASS — 200/200 runs green', 'native', 'native', { verdict: 'PASS' })
-        ] },
-      { id: 'th_e2', scope: 'ci', title: 'Human lane — CI confirm', contribs: [C.alice], verdict: 'PASS',
-        events: [ ev('Decision', C.alice, 'PASS — pipeline stable', 'human_entry', 'human_entry', { verdict: 'PASS' }) ] }
-    ],
-    reviews: [ { subject: 'THREAD', target: 'th_e1', by: C.bob, verdict: 'approved' } ]
-  },
-  {
-    id: 'BRD-508', title: 'Refactor context-snapshot batching', status: 'active',
-    issue: 'gh#508', opened: '40m ago',
-    threads: [
-      { id: 'th_f1', scope: 'sdk/snapshot', title: 'Agent lane — batching', contribs: [C.codex], verdict: 'OPEN',
-        events: [
-          ev('AgentStart', C.codex, 'gpt-5-codex session started', 'native', 'native'),
-          ev('Prompt', C.codex, '"Batch ContextSnapshot events to cut event volume."', 'human_entry', 'human_entry'),
-          ev('IntentDeclaration', C.codex, 'Coalesce file observations into one snapshot per 5s window', 'native', 'native'),
-          ev('ToolUse', C.codex, 'apply_patch sdk/snapshot/batch.go · ok', 'native', 'native')
-        ] }
-    ],
-    reviews: []
-  },
-  {
-    id: 'BRD-467', title: 'Docs: expand event-stories walkthrough', status: 'needs_human',
-    issue: 'gh#467', opened: '3h ago',
-    threads: [
-      { id: 'th_g1', scope: 'docs/stories', title: 'Agent lane — story authoring', contribs: [C.claude], verdict: 'NEEDS_HUMAN',
-        events: [
-          ev('AgentStart', C.claude, 'claude-opus session started', 'native', 'native'),
-          ev('IntentDeclaration', C.claude, 'Add a review-and-promote narrative to event-stories.md', 'native', 'native'),
-          ev('ToolUse', C.claude, 'apply_patch docs/protocol/event-stories.md · ok', 'native', 'native'),
-          ev('Decision', C.claude, 'NEEDS_HUMAN — needs a maintainer to confirm tone', 'native', 'native', { verdict: 'NEEDS_HUMAN' })
-        ] }
-    ],
-    reviews: []
-  }
+/* ───────────────────── Data ───────────────────── */
+const THREADS = [
+  { branch: 'interface',      role: 'interface',      who: 'Alice', kind: 'human', short: 'AL', color: 'var(--purple)', hex:'#4D44B2', scope: 'api/gateway/limiter.go',   pr: '#142', state: 'done',   commits: 2 },
+  { branch: 'implementation', role: 'implementation', who: 'Claude Code', kind: 'agent', short: 'CC', color: 'var(--teal)', hex:'#2B7570', scope: 'api/gateway/ratelimit.go', pr: '#143', state: 'done',   commits: 3 },
+  { branch: 'config',         role: 'config & docs',  who: 'Bob',   kind: 'human', short: 'BO', color: 'var(--amber)', hex:'#B8842A', scope: 'config/gateway.yaml, docs/', pr: '#144', state: 'review', commits: 2 },
+  { branch: 'tests',          role: 'tests',          who: 'Codex', kind: 'agent', short: 'CX', color: 'var(--green)', hex:'#3F8454', scope: 'api/gateway/ratelimit_test.go', pr: '#145', state: 'done', commits: 2 }
 ];
 
-/* ------------------------------------------------------------------ *
- * Derived metrics                                                     *
- * ------------------------------------------------------------------ */
-function allThreads() { return BRAIDS.flatMap(b => b.threads); }
-function allEvents() { return allThreads().flatMap(t => t.events); }
-function contributorSet() {
-  const m = new Map();
-  allThreads().forEach(t => t.contribs.forEach(c => m.set(c.id, c)));
-  return [...m.values()];
+const STATES = [
+  { key:'open',       label:'Open',       ic:'<circle cx="8" cy="8" r="5"/>' },
+  { key:'dispatched', label:'Dispatched', ic:'<path d="M3 8h10M9 4l4 4-4 4"/>' },
+  { key:'working',    label:'Working',    ic:'<circle cx="8" cy="8" r="5"/><path d="M8 5v3l2 2"/>' },
+  { key:'pr',         label:'PR raised',  ic:'<circle cx="5" cy="4" r="2"/><circle cx="5" cy="12" r="2"/><path d="M5 6v4M11 12V7a2 2 0 0 0-2-2H7"/>' },
+  { key:'review',     label:'In review',  ic:'<path d="M2 4h9v6H5l-3 2z"/>' },
+  { key:'gated',      label:'Gated',      ic:'<rect x="4" y="7" width="8" height="6" rx="1"/><path d="M6 7V5a2 2 0 0 1 4 0v2"/>' },
+  { key:'promoted',   label:'Promoted',   ic:'<path d="M3 8.5l3.5 3.5L12 5"/>' }
+];
+let currentState = 'review';
+
+/* ───────────────────── SVG helpers ───────────────────── */
+const NS = 'http://www.w3.org/2000/svg';
+function el(name, attrs, parent) {
+  const n = document.createElementNS(NS, name);
+  for (const k in attrs) n.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(n);
+  return n;
 }
-const STATUS_PILL = {
-  promoting:   { cls: 'warn',     label: 'Promoting',   ic: P.clock },
-  in_review:   { cls: 'neutral',  label: 'In review',   ic: P.review },
-  promoted:    { cls: 'good',     label: 'Promoted',    ic: P.check },
-  active:      { cls: 'neutral',  label: 'Active',      ic: P.clock },
-  needs_human: { cls: 'serious',  label: 'Needs human', ic: P.alert }
-};
-const VERDICT = {
-  PASS:        { cls: 'good',     label: 'PASS',        ic: P.check },
-  FAIL:        { cls: 'critical', label: 'FAIL',        ic: P.alert },
-  NEEDS_HUMAN: { cls: 'serious',  label: 'NEEDS HUMAN', ic: P.alert },
-  ABORTED:     { cls: 'neutral',  label: 'ABORTED',     ic: P.agentend },
-  OPEN:        { cls: 'neutral',  label: 'OPEN',        ic: P.clock }
-};
-
-/* ---------- Rendering ---------- */
-let activeBraid = 0, activeThread = 0;
-
-function avatar(c) {
-  return '<span class="av ' + c.kind + '" title="' + c.handle + ' (' + c.kind + ')">' + c.short + '</span>';
+function txt(parent, x, y, s, attrs) {
+  const t = el('text', Object.assign({ x, y }, attrs || {}), parent);
+  t.textContent = s; return t;
 }
-function pill(cls, label, ic) {
-  return '<span class="pill ' + cls + '">' + fsvg(ic) + label + '</span>';
+const CSS = getComputedStyle(document.documentElement);
+const col = v => v.startsWith('var(') ? CSS.getPropertyValue(v.slice(4, -1)).trim() : v;
+const INK_FAINT = col('var(--ink-faint)'), INK_MID = col('var(--ink-mid)'), RULE = col('var(--rule)');
+
+/* ───────────────────── State machine ───────────────────── */
+function renderStates() {
+  const wrap = document.getElementById('states');
+  wrap.innerHTML = '';
+  const curIdx = STATES.findIndex(s => s.key === currentState);
+  STATES.forEach((s, i) => {
+    if (i > 0) {
+      const line = document.createElement('div');
+      line.className = 'state-line' + (i <= curIdx ? ' done' : '');
+      wrap.appendChild(line);
+    }
+    const st = document.createElement('div');
+    st.className = 'state ' + (i < curIdx ? 'done' : i === curIdx ? 'current' : '');
+    st.innerHTML = '<div class="state-node"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' + s.ic + '</svg></div><div class="state-name">' + s.label + '</div>';
+    wrap.appendChild(st);
+  });
 }
 
-function renderKPIs() {
-  const threads = allThreads();
-  const events = allEvents();
-  const contribs = contributorSet();
-  const humans = contribs.filter(c => c.kind === 'human').length;
-  const agents = contribs.filter(c => c.kind === 'agent').length;
-  const decisions = events.filter(e => e.kind === 'Decision');
-  const passes = decisions.filter(e => e.verdict === 'PASS').length;
-  const pendingReviews = BRAIDS.filter(b => b.status === 'in_review' || b.status === 'promoting').length;
-  const promotedToday = BRAIDS.filter(b => b.status === 'promoted').length;
+/* ───────────────────── Git graph ───────────────────── */
+function renderGraph() {
+  const svg = document.getElementById('graph');
+  svg.innerHTML = '';
+  const mainY = 46, gutter = 150, x0 = gutter + 30, branchX = x0 + 40, mergeX = 830, endX = 890;
+  const laneY = [126, 194, 262, 320];
 
-  // 24h sparkline (illustrative hourly event counts)
-  const spark = [3,5,4,7,6,9,8,11,7,10,13,9];
-  const max = Math.max(...spark), w = 68, h = 26;
-  const pts = spark.map((v,i) => (i/(spark.length-1)*w).toFixed(1) + ',' + (h - v/max*h).toFixed(1)).join(' ');
-  const sparkSvg = '<svg class="kpi-spark" width="'+w+'" height="'+h+'" viewBox="0 0 '+w+' '+h+'" fill="none">'
-    + '<polyline points="'+pts+'" stroke="var(--fam-action)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>'
-    + '<circle cx="'+w+'" cy="'+(h - spark[spark.length-1]/max*h).toFixed(1)+'" r="2.6" fill="var(--fam-action)"/></svg>';
+  // main branch line
+  el('line', { x1: x0, y1: mainY, x2: endX, y2: mainY, stroke: INK_FAINT, 'stroke-width': 2, 'stroke-linecap': 'round' }, svg);
+  // gutter label: main
+  txt(svg, 16, mainY + 4, 'main', { fill: INK_MID, 'font-size': 12, 'font-family': CSS.getPropertyValue('--mono'), 'font-weight': 600 });
+  // base commit on main
+  commitNode(svg, x0, mainY, INK_FAINT, '#fff');
 
-  const tiles = [
-    { label: 'Active braids', value: BRAIDS.length, sub: '<span class="up">+2</span> vs yesterday' },
-    { label: 'Open threads', value: threads.filter(t => t.verdict === 'OPEN' || t.verdict === 'NEEDS_HUMAN').length + ' / ' + threads.length, sub: 'open / total' },
-    { label: 'Contributors', value: contribs.length, sub: '<span class="split"><b>'+humans+'</b> human · <b>'+agents+'</b> agent</span>' },
-    { label: 'Events (24h)', value: events.length, sub: '<span class="up">+18%</span> volume', spark: sparkSvg },
-    { label: 'Pending reviews', value: pendingReviews, sub: 'awaiting a vouch' },
-    { label: 'Promoted today', value: promotedToday, sub: passes + ' passing decisions' }
-  ];
-  document.getElementById('kpis').innerHTML = tiles.map(t =>
-    '<div class="kpi"><div class="kpi-label">'+t.label+'</div>'
-    + '<div class="kpi-value tnum">'+t.value+'</div>'
-    + '<div class="kpi-sub">'+t.sub+'</div>' + (t.spark || '') + '</div>'
+  THREADS.forEach((t, i) => {
+    const y = laneY[i], c = col(t.color);
+    // branch path: down-curve, along lane, up-curve to merge
+    const firstX = branchX + 70, lastX = mergeX - 90 - i * 6;
+    const d = `M ${branchX} ${mainY}`
+      + ` C ${branchX + 26} ${mainY} ${branchX + 26} ${y} ${branchX + 56} ${y}`
+      + ` L ${lastX} ${y}`
+      + ` C ${mergeX - 34} ${y} ${mergeX - 34} ${mainY} ${mergeX} ${mainY}`;
+    el('path', { d, fill: 'none', stroke: c, 'stroke-width': 2, 'stroke-linecap': 'round', opacity: .9 }, svg);
+
+    // gutter labels
+    txt(svg, 16, y - 3, t.role, { fill: col('var(--ink-soft)'), 'font-size': 12, 'font-weight': 600 });
+    txt(svg, 16, y + 13, t.who + ' · ' + t.kind, { fill: INK_MID, 'font-size': 10.5 });
+
+    // commit nodes along the lane
+    const span = lastX - firstX;
+    for (let k = 0; k < t.commits; k++) {
+      const cx = t.commits === 1 ? firstX : firstX + (span * k) / (t.commits - 1);
+      commitNode(svg, cx, y, c, '#fff');
+    }
+    // PR badge near the end of the lane
+    prBadge(svg, lastX + 6, y, t.pr, c);
+  });
+
+  // branch-off node on main
+  commitNode(svg, branchX, mainY, INK_MID, '#fff');
+
+  // octopus merge node on main
+  const mg = el('circle', { cx: mergeX, cy: mainY, r: 8, fill: '#fff', stroke: col('var(--purple)'), 'stroke-width': 2.5, id: 'mergeNode' }, svg);
+  txt(svg, mergeX, mainY - 16, 'a9f2c3d', { fill: col('var(--ink)'), 'font-size': 11, 'font-family': CSS.getPropertyValue('--mono'), 'font-weight': 600, 'text-anchor': 'middle' });
+  const tagBg = el('rect', { x: mergeX - 42, y: mainY + 14, width: 84, height: 18, rx: 5, fill: col('var(--purple-soft)'), id: 'mergeTagBg' }, svg);
+  txt(svg, mergeX, mainY + 26, 'braid · signed', { fill: col('var(--purple)'), 'font-size': 10, 'text-anchor': 'middle', 'font-weight': 600, id: 'mergeTag' });
+}
+function commitNode(svg, cx, cy, stroke, fill) {
+  el('circle', { cx, cy, r: 5.5, fill, stroke, 'stroke-width': 2.4 }, svg);
+}
+function prBadge(svg, x, y, pr, c) {
+  const w = 34;
+  el('rect', { x, y: y - 9, width: w, height: 18, rx: 5, fill: '#fff', stroke: c, 'stroke-width': 1.2 }, svg);
+  txt(svg, x + w / 2, y + 3.5, pr, { fill: c, 'font-size': 10.5, 'text-anchor': 'middle', 'font-weight': 700, 'font-family': CSS.getPropertyValue('--mono') });
+}
+function renderLegend() {
+  const wrap = document.getElementById('graphLegend');
+  wrap.innerHTML = THREADS.map(t =>
+    '<span class="legend-item"><span class="lk" style="background:' + t.hex + '"></span>'
+    + '<span class="who">' + t.who + '</span><span class="kind">' + t.kind + '</span>'
+    + '<span style="font-family:var(--mono);font-size:10.5px;color:var(--teal)">' + t.pr + '</span></span>'
   ).join('');
 }
 
-function renderBraidList() {
-  document.getElementById('braidCount').textContent = BRAIDS.length + ' total';
-  document.getElementById('braidList').innerHTML = BRAIDS.map((b, i) => {
-    const sp = STATUS_PILL[b.status];
-    const contribs = [...new Map(b.threads.flatMap(t => t.contribs).map(c => [c.id, c])).values()];
-    return '<button class="braid-row ' + (i === activeBraid ? 'active' : '') + '" data-braid="' + i + '">'
-      + '<div class="id">' + b.id + ' · ' + b.issue + '</div>'
-      + '<div class="title">' + b.title + '</div>'
-      + '<div class="braid-meta">'
-      +   pill(sp.cls, sp.label, sp.ic)
-      +   '<span class="avatars">' + contribs.map(avatar).join('') + '</span>'
-      +   '<span class="mini">' + fsvg(P.branch) + b.threads.length + '</span>'
-      + '</div></button>';
-  }).join('');
-  document.querySelectorAll('.braid-row').forEach(el =>
-    el.addEventListener('click', () => { activeBraid = +el.dataset.braid; activeThread = 0; renderAll(); }));
+/* ───────────────────── Code-flow asset ───────────────────── */
+function renderFlow() {
+  const svg = document.getElementById('flow');
+  svg.innerHTML = '';
+  const box = (x, y, w, h, label, sub, c, fill) => {
+    el('rect', { x, y, width: w, height: h, rx: 8, fill: fill || '#fff', stroke: c, 'stroke-width': 1.6 }, svg);
+    txt(svg, x + w / 2, y + (sub ? h / 2 - 3 : h / 2 + 4), label, { fill: col('var(--ink)'), 'font-size': 12.5, 'text-anchor': 'middle', 'font-weight': 600 });
+    if (sub) txt(svg, x + w / 2, y + h / 2 + 13, sub, { fill: col('var(--ink-mid)'), 'font-size': 10.5, 'text-anchor': 'middle', 'font-family': CSS.getPropertyValue('--mono') });
+  };
+  const arrow = (x1, y1, x2, y2, label, c) => {
+    el('line', { x1, y1, x2, y2, stroke: c || INK_FAINT, 'stroke-width': 1.6, 'marker-end': 'url(#ah)' }, svg);
+    if (label) txt(svg, (x1 + x2) / 2, y1 - 7, label, { fill: col('var(--ink-mid)'), 'font-size': 10, 'text-anchor': 'middle' });
+  };
+  const defs = el('defs', {}, svg);
+  const m = el('marker', { id: 'ah', markerWidth: 8, markerHeight: 8, refX: 6, refY: 3, orient: 'auto' }, defs);
+  el('path', { d: 'M0 0l6 3-6 3z', fill: INK_FAINT }, m);
+
+  const purple = col('var(--purple)'), teal = col('var(--teal)'), green = col('var(--green)'), amber = col('var(--amber)');
+  box(14, 96, 96, 46, 'Request', 'per API key', teal);
+  arrow(110, 119, 150, 119, '', teal);
+  box(150, 96, 104, 46, 'Gateway', 'limiter.go', purple, col('var(--purple-faint)'));
+  arrow(254, 119, 294, 119, '', purple);
+  box(294, 90, 116, 58, 'Token bucket', '100 / min · Redis', purple, col('var(--purple-faint)'));
+
+  // decision + outcomes
+  arrow(352, 148, 352, 176, '', purple);
+  el('path', { d: 'M352 176 l26 20 -26 20 -26 -20 z', fill: '#fff', stroke: amber, 'stroke-width': 1.6 }, svg);
+  txt(svg, 352, 200, 'allow?', { fill: col('var(--ink)'), 'font-size': 11, 'text-anchor': 'middle', 'font-weight': 600 });
+
+  // allow branch (left)
+  el('line', { x1: 326, y1: 196, x2: 120, y2: 196, stroke: green, 'stroke-width': 1.6, 'marker-end': 'url(#ah)' }, svg);
+  txt(svg, 225, 189, 'yes · fail-open', { fill: green, 'font-size': 10, 'text-anchor': 'middle' });
+  box(40, 176, 80, 40, '200 OK', '', green, col('var(--green-soft)'));
+
+  // deny branch (right)
+  el('line', { x1: 378, y1: 196, x2: 400, y2: 196, stroke: amber, 'stroke-width': 1.6, 'marker-end': 'url(#ah)' }, svg);
+  box(400, 176, 52, 40, '429', '', amber, col('var(--amber-soft)'));
 }
 
-function renderDetail() {
-  const b = BRAIDS[activeBraid];
-  const sp = STATUS_PILL[b.status];
-  const events = b.threads.flatMap(t => t.events);
-  document.getElementById('detailHead').innerHTML =
-    '<div class="id">' + b.id + ' · ' + b.issue + ' · opened ' + b.opened + '</div>'
-    + '<h2>' + b.title + '</h2>'
-    + '<div class="detail-facts">'
-    + '<span>' + pill(sp.cls, sp.label, sp.ic) + '</span>'
-    + '<span><b>' + b.threads.length + '</b> threads</span>'
-    + '<span><b>' + events.length + '</b> events</span>'
-    + '<span><b>' + events.filter(e => e.kind === 'Decision').length + '</b> decisions</span>'
-    + (events.some(e => e.kind === 'ScopeViolation') ? '<span>' + pill('critical', '1 scope violation', P.scope) + '</span>' : '')
-    + '</div>';
-
-  document.getElementById('lanes').innerHTML = b.threads.map((t, i) => {
-    const v = VERDICT[t.verdict];
-    const strip = t.events.map(e => {
-      const k = KIND[e.kind];
-      return '<span class="evtick f-' + k.fam + '" title="' + e.kind + '">' + fsvg(k.ic) + '</span>';
-    }).join('');
-    const contribs = t.contribs.map(c =>
-      '<span class="contrib-chip">' + avatar(c) + c.handle + '<span class="kind">' + c.kind + '</span></span>').join('');
-    return '<div class="lane ' + (i === activeThread ? 'active' : '') + '" data-thread="' + i + '">'
-      + '<div class="lane-top">'
-      +   '<span class="lane-scope">' + t.scope + '</span>'
-      +   '<span class="lane-title"><span class="tid">' + t.id + '</span>' + t.title + '</span>'
-      +   '<span style="margin-left:auto">' + pill(v.cls, v.label, v.ic) + '</span>'
-      + '</div>'
-      + '<div class="lane-bottom"><div class="contribs">' + contribs + '</div>'
-      +   '<div class="evstrip">' + strip + '</div></div>'
+/* ───────────────────── Threads ───────────────────── */
+function renderThreads() {
+  const wrap = document.getElementById('threads');
+  wrap.innerHTML = THREADS.map(t => {
+    const stLabel = t.state === 'done' ? 'ready' : 'in review';
+    return '<div class="thread-row">'
+      + '<div class="t-avatar" style="background:' + t.hex + '">' + t.short + '</div>'
+      + '<div class="t-mid"><div class="t-who">' + t.who + '<span class="kindtag">' + t.kind + '</span></div>'
+      + '<div class="t-role">' + t.role + ' · ' + t.pr + '</div>'
+      + '<div class="t-scope">' + t.scope + '</div></div>'
+      + '<div class="t-state ' + (t.state === 'done' ? 'done' : 'review') + '"><span class="d"></span>' + stLabel + '</div>'
       + '</div>';
   }).join('');
-  document.querySelectorAll('.lane').forEach(el =>
-    el.addEventListener('click', () => { activeThread = +el.dataset.thread; renderTimeline(); renderLineage(); highlightLane(); }));
-}
-function highlightLane() {
-  document.querySelectorAll('.lane').forEach((el, i) => el.classList.toggle('active', i === activeThread));
 }
 
-function relTime(i, n) { // synthetic ascending timestamps
-  const mins = (n - i) * 3 + 1;
-  return mins < 60 ? mins + 'm ago' : Math.round(mins/60) + 'h ago';
-}
-function renderTimeline() {
-  const t = BRAIDS[activeBraid].threads[activeThread];
-  document.getElementById('tlCount').textContent = t.id + ' · ' + t.events.length + ' events';
-  const n = t.events.length;
-  document.getElementById('timeline').innerHTML = t.events.map((e, i) => {
-    const k = KIND[e.kind];
-    const fam = FAMILY[k.fam];
-    const verdictTag = e.verdict ? ' ' + pill(VERDICT[e.verdict].cls, VERDICT[e.verdict].label, VERDICT[e.verdict].ic) : '';
-    const delegateTag = e.delegate ? ' <span class="cap" style="color:var(--fam-action);border-color:var(--fam-action)">delegated</span>' : '';
-    return '<div class="tl-item">'
-      + '<div class="tl-rail"><span class="tl-node f-' + k.fam + '">' + fsvg(k.ic) + '</span><span class="tl-line"></span></div>'
-      + '<div class="tl-body">'
-      +   '<div class="tl-kind">' + e.kind + verdictTag + delegateTag + '</div>'
-      +   '<div class="tl-detail">' + e.detail + '</div>'
-      +   '<div class="tl-meta"><span class="cap">' + e.cap + '</span>'
-      +     '<span>' + avatarInline(e.contributor) + '</span>'
-      +     '<span>' + relTime(i, n) + '</span></div>'
-      + '</div></div>';
-  }).join('');
-}
-function avatarInline(c) {
-  return '<span style="display:inline-flex;align-items:center;gap:5px">' + avatar(c) + c.handle + '</span>';
-}
-
-function renderLineage() {
-  const t = BRAIDS[activeBraid].threads[activeThread];
-  const parents = t.contribs.filter(c => !c.parent);
-  const children = t.contribs.filter(c => c.parent);
-  const box = c => '<div class="lin-node"><span class="av ' + c.kind + '">' + c.short + '</span>'
-    + '<div><div class="lin-name">' + c.handle + ' <span class="cap">' + c.kind + '</span></div>'
-    + '<div class="lin-job">' + (c.job || (c.kind === 'human' ? 'direct contributor' : 'agent session')) + '</div></div></div>';
-  let html = parents.map(p => {
-    const kids = children.filter(ch => ch.parent === p.id);
-    return box(p) + kids.map(k => '<div class="lin-child">' + box(k) + '</div>').join('');
-  }).join('<div style="height:10px"></div>');
-  if (!parents.length && children.length) html = children.map(box).join('');
-  document.getElementById('lineage').innerHTML = html
-    + (children.length ? '<p style="font-size:.75rem;color:var(--subtle);margin:12px 0 0">Sub-agents are traced by <span class="mono">spawned_by_contributor_id</span>; the parent decision rolls up their outcome.</p>' : '');
-}
-
+/* ───────────────────── Gate ───────────────────── */
+const GATE = [
+  { title: 'All threads decided', sub: '4 threads carry a terminal verdict' },
+  { title: 'Signatures valid', sub: '4 / 4 Ed25519 signatures verify' },
+  { title: 'Scopes disjoint', sub: 'No two threads touch the same path' },
+  { title: 'Review on record', sub: "Bob's Review event names every subject" }
+];
 function renderGate() {
-  const b = BRAIDS[activeBraid];
-  const decisions = b.threads.map(t => t.verdict);
-  const allDecided = decisions.every(v => v !== 'OPEN');
-  const allPass = decisions.every(v => v === 'PASS');
-  const hasReview = b.reviews.length > 0;
-  const scopes = b.threads.map(t => t.scope);
-  const disjoint = new Set(scopes).size === scopes.length;
-
-  const gateState = document.getElementById('gateState');
-  const ready = allPass && hasReview && disjoint;
-  gateState.innerHTML = ready ? pill('good', 'Ready', P.check)
-    : (b.status === 'promoted' ? pill('good', 'Promoted', P.check) : pill('warn', 'Blocked', P.clock));
-
-  const items = [
-    { ok: allDecided, title: 'All threads decided',
-      sub: allDecided ? 'Every thread has a terminal verdict' : (decisions.filter(v => v==='OPEN').length + ' thread still open') },
-    { ok: allPass, title: 'All verdicts pass',
-      sub: allPass ? 'No blocking decisions' : (decisions.filter(v => v!=='PASS' && v!=='OPEN').length + ' thread needs attention (' + decisions.filter(v=>v==='NEEDS_HUMAN').length + ' needs human)') },
-    { ok: hasReview, title: 'Reviewed & vouched',
-      sub: hasReview ? (b.reviews.length + ' review event(s) recorded') : 'No Review event yet' },
-    { ok: disjoint, title: 'Disjoint thread scopes',
-      sub: disjoint ? 'No two threads claim the same scope' : 'Overlapping scopes detected' }
-  ];
-  document.getElementById('gate').innerHTML = items.map(it =>
-    '<div class="gate-item"><span class="gate-ic ' + (it.ok ? 'ok' : 'block') + '">'
-    + fsvg(it.ok ? P.check : P.clock) + '</span>'
-    + '<div class="gate-txt"><div class="g-title">' + it.title + '</div><div class="g-sub">' + it.sub + '</div></div></div>'
+  document.getElementById('gateBody').innerHTML = GATE.map(g =>
+    '<div class="gate-item"><span class="gate-ic"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 8.5l3.5 3.5L13 4.5"/></svg></span>'
+    + '<div class="gate-txt"><div class="g-title">' + g.title + '</div><div class="g-sub">' + g.sub + '</div></div></div>'
   ).join('');
 }
 
-function renderReviews() {
-  const b = BRAIDS[activeBraid];
-  const el = document.getElementById('reviews');
-  if (!b.reviews.length) {
-    el.innerHTML = '<p style="font-size:.82rem;color:var(--muted);margin:4px 0">No review events yet. A reviewer emits a '
-      + '<span class="mono">Review</span> event naming the subjects they examined.</p>';
-    return;
-  }
-  el.innerHTML = b.reviews.map(r =>
-    '<div class="subj"><span class="k">' + r.subject + '</span>'
-    + '<span style="flex:1">' + avatarInline(r.by) + ' reviewed <span class="mono">' + r.target + '</span></span>'
-    + pill('good', r.verdict, P.check) + '</div>'
-  ).join('');
-}
-
-function renderDistribution() {
-  const events = allEvents();
-  const byFam = {};
-  Object.keys(FAMILY).forEach(f => byFam[f] = { count: 0, kinds: {} });
-  events.forEach(e => {
-    const fam = KIND[e.kind].fam;
-    byFam[fam].count++;
-    byFam[fam].kinds[e.kind] = (byFam[fam].kinds[e.kind] || 0) + 1;
+/* ───────────────────── Promote flow ───────────────────── */
+function promote() {
+  currentState = 'promoted';
+  renderStates();
+  document.getElementById('statePill').className = 'pill promoted';
+  document.getElementById('statePill').innerHTML = '<span class="dot"></span>promoted';
+  document.getElementById('promotedBanner').classList.add('show');
+  // mark config thread done
+  THREADS[2].state = 'done';
+  renderThreads();
+  // solidify the merge node
+  const mn = document.getElementById('mergeNode');
+  if (mn) { mn.setAttribute('fill', col('var(--green)')); mn.setAttribute('stroke', col('var(--green)')); }
+  const tb = document.getElementById('mergeTag'), tbg = document.getElementById('mergeTagBg');
+  if (tb) tb.setAttribute('fill', col('var(--green)'));
+  if (tbg) tbg.setAttribute('fill', col('var(--green-soft)'));
+  // disable buttons
+  ['promoteBtn', 'promoteBtn2'].forEach(id => {
+    const b = document.getElementById(id); if (b) { b.disabled = true; b.innerHTML = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 8.5l3.5 3.5L13 4.5"/></svg>Promoted'; }
   });
-  const total = events.length;
-  const max = Math.max(...Object.values(byFam).map(f => f.count));
-  document.getElementById('distTotal').textContent = total + ' events across ' + allThreads().length + ' threads';
-
-  document.getElementById('distChart').innerHTML = Object.entries(FAMILY).map(([key, f]) => {
-    const c = byFam[key].count;
-    return '<div class="dist">'
-      + '<div class="dlabel"><span class="swatch" style="background:' + f.color + '"></span>' + f.label + '</div>'
-      + '<div class="track"><div class="fill" style="width:' + (c/max*100) + '%;background:' + f.color + '"></div></div>'
-      + '<div class="dval">' + c + '</div></div>';
-  }).join('');
-
-  // Table view (accessibility fallback — kinds enumerated)
-  const rows = Object.entries(FAMILY).flatMap(([key, f]) =>
-    Object.entries(byFam[key].kinds).sort((a,b)=>b[1]-a[1]).map(([kind, n]) =>
-      '<tr><td><span class="swatch" style="display:inline-block;width:10px;height:10px;border-radius:3px;background:'
-      + f.color + ';margin-right:8px"></span>' + f.label + '</td><td>' + kind + '</td><td class="n">' + n + '</td></tr>'));
-  document.getElementById('distTable').innerHTML =
-    '<table class="evtable"><thead><tr><th>Family</th><th>Payload kind</th><th>Count</th></tr></thead><tbody>'
-    + rows.join('') + '</tbody></table>';
+  const tt = document.getElementById('threadsTrend');
+  if (tt) tt.innerHTML = '<span class="stat-dots"><i style="background:var(--green)"></i><i style="background:var(--green)"></i><i style="background:var(--green)"></i><i style="background:var(--green)"></i></span> 4 done · merged';
+  document.getElementById('gateMeta').textContent = 'promoted · a9f2c3d';
+  document.getElementById('decisionMsg').textContent = 'Merged to main as one signed commit. The intent note now travels with a9f2c3d forever.';
+  document.getElementById('promotedBanner').scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
 
-function renderAll() {
-  renderKPIs();
-  renderBraidList();
-  renderDetail();
-  renderTimeline();
-  renderLineage();
-  renderGate();
-  renderReviews();
-  renderDistribution();
+/* copy git note */
+const NOTE_TEXT = `braid:   demo-a7f3 · "Add rate limiting to the API gateway"
+intent:  protect upstream from bursty clients — 100 req/min per API key,
+         token-bucket, fail-open if Redis is down
+thread:  interface · scope api/gateway/limiter.go
+agents:  claude-code (impl) · codex (tests)
+pr:      #142
+asset:   refs/braid/assets/demo-a7f3/flow.svg
+signed:  ed25519 alice`;
+function copyNote() {
+  const label = document.getElementById('copyNoteLabel');
+  const done = () => { label.textContent = 'Copied ✓'; setTimeout(() => label.textContent = 'Copy git note', 1600); };
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(NOTE_TEXT).then(done).catch(done);
+  else done();
 }
 
-/* ---------- Theme ---------- */
-function setThemeIcon() {
-  const dark = document.documentElement.getAttribute('data-theme') === 'dark';
-  document.getElementById('themeIcon').innerHTML = dark ? P.sun : P.moon;
-}
-document.getElementById('themeBtn').addEventListener('click', () => {
-  const cur = document.documentElement.getAttribute('data-theme');
-  document.documentElement.setAttribute('data-theme', cur === 'dark' ? 'light' : 'dark');
-  setThemeIcon();
-});
-if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
-  document.documentElement.setAttribute('data-theme', 'dark');
-}
-setThemeIcon();
-
-/* ---------- Distribution table toggle ---------- */
-document.getElementById('distToggle').addEventListener('click', (e) => {
-  const chart = document.getElementById('distChart');
-  const table = document.getElementById('distTable');
-  const showingTable = !table.classList.contains('hidden');
-  table.classList.toggle('hidden', !showingTable ? false : true);
-  chart.classList.toggle('hidden', showingTable ? false : true);
-  e.target.textContent = showingTable ? 'Table view' : 'Chart view';
-});
-
-renderAll();
+/* ───────────────────── Init ───────────────────── */
+renderStates();
+renderGraph();
+renderLegend();
+renderFlow();
+renderThreads();
+renderGate();
+document.getElementById('promoteBtn').addEventListener('click', promote);
+document.getElementById('promoteBtn2').addEventListener('click', promote);
+document.getElementById('copyNoteBtn').addEventListener('click', copyNote);
+window.addEventListener('resize', () => { /* graph is viewBox-scaled; nothing needed */ });
 </script>
 </body>
 </html>
